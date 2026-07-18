@@ -1,21 +1,21 @@
 use bevy::prelude::{Assets, EventWriter, Local, Query, Res, ResMut, With};
 use bevy_egui::{egui, EguiContexts};
+use std::time::Duration;
 
 use rose_data::Item;
 use rose_game_common::components::QuestState;
 
+use super::DialogInstance;
 use crate::{
     components::PlayerCharacter,
-    resources::{GameData, UiResources},
+    resources::{GameData, UiResources, WorldTime},
     ui::{
         tooltips::{PlayerTooltipQuery, PlayerTooltipQueryItem},
         ui_add_item_tooltip,
-        widgets::{DataBindings, Dialog, DrawText, Widget},
+        widgets::{DataBindings, Dialog, Widget},
         DragAndDropId, DragAndDropSlot, UiSoundEvent, UiStateWindows,
     },
 };
-
-use super::DialogInstance;
 
 // const IID_BTN_ABANDON: i32 = 50;
 const IID_BTN_CLOSE: i32 = 10;
@@ -96,6 +96,7 @@ pub fn ui_quest_list_system(
     game_data: Res<GameData>,
     ui_resources: Res<UiResources>,
     dialog_assets: Res<Assets<Dialog>>,
+    world_time: Res<WorldTime>,
 ) {
     let ui_state = &mut *ui_state;
     let dialog = if let Some(dialog) = ui_state
@@ -130,6 +131,7 @@ pub fn ui_quest_list_system(
     let mut response_minimise_button = None;
     let mut response_maximise_button = None;
     let is_minimised = ui_state.minimised;
+    let current_scroll_index = ui_state.scroll_index;
 
     egui::Window::new("Quest List")
         .frame(egui::Frame::none())
@@ -156,27 +158,47 @@ pub fn ui_quest_list_system(
                     zlist: &mut [(
                         IID_ZLIST_QUEST,
                         (&mut ui_state.selected_index, &|ui, index, selected| {
-                            let (_rect, response) = ui
-                                .allocate_exact_size(egui::vec2(174.0, 24.0), egui::Sense::click());
+                            // Calculate a vertical offset to position each quest item
+                            let item_height = 24.0;
+                            let item_width = 174.0;
+                            let y_offset = index as f32 * item_height;
+
+                            // Allocate space for quest item at the correct position
+                            let rect = egui::Rect::from_min_size(
+                                ui.min_rect().min + egui::vec2(0.0, y_offset),
+                                egui::vec2(item_width, item_height),
+                            );
+
+                            let response = ui.allocate_rect(rect, egui::Sense::click());
 
                             if let Some(active_quest) = player_quest_state
                                 .active_quests
                                 .iter()
                                 .filter(|q| q.is_some())
-                                .nth(index as usize)
+                                .nth((index + current_scroll_index) as usize)
                                 .and_then(|x| x.as_ref())
                             {
                                 if let Some(quest_data) =
                                     game_data.quests.get_quest_data(active_quest.quest_id)
                                 {
+                                    let text_pos = rect.min + egui::vec2(28.0, 4.0);
+
                                     if selected {
-                                        ui.add_label_at(
-                                            egui::pos2(28.0, 4.0),
-                                            egui::RichText::new(quest_data.name)
-                                                .color(egui::Color32::YELLOW),
+                                        ui.painter().text(
+                                            text_pos,
+                                            egui::Align2::LEFT_TOP,
+                                            quest_data.name,
+                                            egui::FontId::default(),
+                                            egui::Color32::YELLOW,
                                         );
                                     } else {
-                                        ui.add_label_at(egui::pos2(28.0, 4.0), quest_data.name);
+                                        ui.painter().text(
+                                            text_pos,
+                                            egui::Align2::LEFT_TOP,
+                                            quest_data.name,
+                                            egui::FontId::default(),
+                                            egui::Color32::WHITE,
+                                        );
                                     }
                                 }
                             }
@@ -262,6 +284,37 @@ pub fn ui_quest_list_system(
                                 &game_data,
                                 &ui_resources,
                             );
+                        }
+
+                        let expire_time: Option<String> = if let Some(expire_time) =
+                            selected_quest.expire_time
+                        {
+                            if expire_time.0 <= world_time.ticks.0 {
+                                Some(game_data.client_strings.timeout.to_string())
+                            } else {
+                                let total_seconds = selected_quest
+                            .expire_time
+                            .map(|it| it - world_time.ticks)
+                                    .map(|it| Duration::from(it) - world_time.time_since_last_tick)
+                                    .map(|it| it.as_secs())
+                                    .unwrap_or(0);
+
+                            let hours = total_seconds / 3600;
+                            let minutes = (total_seconds % 3600) / 60;
+                            let seconds = total_seconds % 60;
+
+                                Some(format!("{:02}:{:02}:{:02}", hours, minutes, seconds))
+                            }
+                        } else {
+                            None
+                        };
+
+                        if let Some(expire_time) = expire_time {
+                            ui.add_space(3.5);
+                            ui.horizontal(|ui| {
+                                ui.add_space(40.0);
+                                ui.label(expire_time);
+                            });
                         }
                     }
                 },
