@@ -1,0 +1,125 @@
+<rml>
+<head>
+  <title>Storage</title>
+  <link type="text/rcss" href="bank.rcss" />
+</head>
+<body id="bank-root" class="progression-root">
+  <div id="bank-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="bank-titlebar" class="progression-titlebar"><span id="bank-title">Storage</span></div>
+    <button id="bank-close" class="progression-button progression-close" aria-label="Close Storage">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="bank-hint">Drag items between your inventory and storage to deposit or withdraw them, or between storage slots to reorder them.</div>
+    <div id="bank-tabs" class="progression-tabs">
+      <button id="bank-tab-0" class="progression-button progression-tab active"><span>1</span></button>
+      <button id="bank-tab-1" class="progression-button progression-tab"><span>2</span></button>
+      <button id="bank-tab-2" class="progression-button progression-tab"><span>3</span></button>
+      <button id="bank-tab-3" class="progression-button progression-tab"><span>4</span></button>
+      <button id="bank-tab-4" class="progression-button progression-tab"><span>Premium</span></button>
+    </div>
+    <div id="bank-scroll" class="progression-well progression-scroll">
+      <div id="bank-grid">
+        <div class="bank-slot-row">
+          <div id="bank-slot-1" class="progression-slot"><div id="bank-art-1" class="progression-art"/></div>
+          <div id="bank-slot-2" class="progression-slot"><div id="bank-art-2" class="progression-art"/></div>
+          <div id="bank-slot-3" class="progression-slot"><div id="bank-art-3" class="progression-art"/></div>
+          <div id="bank-slot-4" class="progression-slot"><div id="bank-art-4" class="progression-art"/></div>
+          <div id="bank-slot-5" class="progression-slot"><div id="bank-art-5" class="progression-art"/></div>
+          <div id="bank-slot-6" class="progression-slot"><div id="bank-art-6" class="progression-art"/></div>
+          <div id="bank-slot-7" class="progression-slot"><div id="bank-art-7" class="progression-art"/></div>
+          <div id="bank-slot-8" class="progression-slot"><div id="bank-art-8" class="progression-art"/></div>
+        </div>
+        <div class="bank-slot-row">
+          <div id="bank-slot-9" class="progression-slot"><div id="bank-art-9" class="progression-art"/></div>
+          <div id="bank-slot-10" class="progression-slot"><div id="bank-art-10" class="progression-art"/></div>
+          <div id="bank-slot-11" class="progression-slot"><div id="bank-art-11" class="progression-art"/></div>
+          <div id="bank-slot-12" class="progression-slot"><div id="bank-art-12" class="progression-art"/></div>
+          <div id="bank-slot-13" class="progression-slot"><div id="bank-art-13" class="progression-art"/></div>
+          <div id="bank-slot-14" class="progression-slot"><div id="bank-art-14" class="progression-art"/></div>
+          <div id="bank-slot-15" class="progression-slot"><div id="bank-art-15" class="progression-art"/></div>
+          <div id="bank-slot-16" class="progression-slot"><div id="bank-art-16" class="progression-art"/></div>
+        </div>
+        <div class="bank-slot-row">
+          <div id="bank-slot-17" class="progression-slot"><div id="bank-art-17" class="progression-art"/></div>
+          <div id="bank-slot-18" class="progression-slot"><div id="bank-art-18" class="progression-art"/></div>
+          <div id="bank-slot-19" class="progression-slot"><div id="bank-art-19" class="progression-art"/></div>
+          <div id="bank-slot-20" class="progression-slot"><div id="bank-art-20" class="progression-art"/></div>
+          <div id="bank-slot-21" class="progression-slot"><div id="bank-art-21" class="progression-art"/></div>
+          <div id="bank-slot-22" class="progression-slot"><div id="bank-art-22" class="progression-art"/></div>
+          <div id="bank-slot-23" class="progression-slot"><div id="bank-art-23" class="progression-art"/></div>
+          <div id="bank-slot-24" class="progression-slot"><div id="bank-art-24" class="progression-art"/></div>
+        </div>
+        <div class="bank-slot-row">
+          <div id="bank-slot-25" class="progression-slot"><div id="bank-art-25" class="progression-art"/></div>
+          <div id="bank-slot-26" class="progression-slot"><div id="bank-art-26" class="progression-art"/></div>
+          <div id="bank-slot-27" class="progression-slot"><div id="bank-art-27" class="progression-art"/></div>
+          <div id="bank-slot-28" class="progression-slot"><div id="bank-art-28" class="progression-art"/></div>
+          <div id="bank-slot-29" class="progression-slot"><div id="bank-art-29" class="progression-art"/></div>
+          <div id="bank-slot-30" class="progression-slot"><div id="bank-art-30" class="progression-art"/></div>
+          <div id="bank-slot-31" class="progression-slot"><div id="bank-art-31" class="progression-art"/></div>
+          <div id="bank-slot-32" class="progression-slot"><div id="bank-art-32" class="progression-art"/></div>
+        </div>
+        <div class="bank-slot-row">
+          <div id="bank-slot-33" class="progression-slot"><div id="bank-art-33" class="progression-art"/></div>
+          <div id="bank-slot-34" class="progression-slot"><div id="bank-art-34" class="progression-art"/></div>
+          <div id="bank-slot-35" class="progression-slot"><div id="bank-art-35" class="progression-art"/></div>
+          <div id="bank-slot-36" class="progression-slot"><div id="bank-art-36" class="progression-art"/></div>
+          <div id="bank-slot-37" class="progression-slot"><div id="bank-art-37" class="progression-art"/></div>
+          <div id="bank-slot-38" class="progression-slot"><div id="bank-art-38" class="progression-art"/></div>
+          <div id="bank-slot-39" class="progression-slot"><div id="bank-art-39" class="progression-art"/></div>
+          <div id="bank-slot-40" class="progression-slot"><div id="bank-art-40" class="progression-art"/></div>
+        </div>
+      </div>
+    </div>
+    <button id="bank-sort" class="progression-button"><span>Sort</span></button>
+    <div id="bank-balance-row"><span>Storage zulies:</span><span id="bank-balance">—</span></div>
+    <div class="bank-actions">
+      <button id="bank-deposit" class="progression-button"><span>Deposit</span></button>
+      <button id="bank-withdraw" class="progression-button"><span>Withdraw</span></button>
+    </div>
+    <button id="bank-done" class="progression-button"><span>Close</span></button>
+    <div id="bank-amount" class="progression-hidden">
+      <div id="bank-amount-card" class="progression-window">
+        <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+        <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+        <div id="bank-amount-title" class="progression-titlebar">Amount</div>
+        <button id="bank-amount-close" class="progression-button progression-close" aria-label="Cancel amount"><span>×</span></button>
+        <div id="bank-amount-scroll" class="progression-scroll">
+          <div id="bank-amount-item" class="progression-hidden">
+            <div class="progression-slot"><div id="bank-amount-art" class="progression-art"/></div>
+            <div id="bank-amount-name"/>
+          </div>
+          <div id="bank-amount-field"><span id="bank-amount-value">0</span></div>
+          <div id="bank-amount-help"/>
+          <div class="bank-key-row">
+            <button id="bank-digit-7" class="progression-button"><span>7</span></button>
+            <button id="bank-digit-8" class="progression-button"><span>8</span></button>
+            <button id="bank-digit-9" class="progression-button"><span>9</span></button>
+          </div>
+          <div class="bank-key-row">
+            <button id="bank-digit-4" class="progression-button"><span>4</span></button>
+            <button id="bank-digit-5" class="progression-button"><span>5</span></button>
+            <button id="bank-digit-6" class="progression-button"><span>6</span></button>
+          </div>
+          <div class="bank-key-row">
+            <button id="bank-digit-1" class="progression-button"><span>1</span></button>
+            <button id="bank-digit-2" class="progression-button"><span>2</span></button>
+            <button id="bank-digit-3" class="progression-button"><span>3</span></button>
+          </div>
+          <div class="bank-key-row">
+            <button id="bank-digit-0" class="progression-button"><span>0</span></button>
+            <button id="bank-amount-del" class="progression-button"><span>DEL</span></button>
+            <button id="bank-amount-max" class="progression-button"><span>MAX</span></button>
+          </div>
+        </div>
+        <div id="bank-amount-actions" class="bank-actions">
+          <button id="bank-amount-ok" class="progression-button disabled"><span>OK</span></button>
+          <button id="bank-amount-cancel" class="progression-button"><span>Cancel</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

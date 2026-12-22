@@ -10,8 +10,9 @@ use rose_data::{
     StatusEffectType,
 };
 use rose_game_common::components::{
-    AbilityValues, CharacterInfo, Equipment, ExperiencePoints, HealthPoints, Inventory, Level,
-    ManaPoints, MoveSpeed, SkillList, SkillPoints, Stamina, StatPoints, Team, UnionMembership,
+    AbilityValues, CharacterInfo, EffectivePlayerStats, Equipment, ExperiencePoints, HealthPoints,
+    Inventory, Level, ManaPoints, MoveSpeed, SkillList, SkillPoints, Stamina, StatPoints, Team,
+    UnionMembership,
 };
 
 use crate::{bundles::ability_values_get_value, resources::GameData};
@@ -22,6 +23,7 @@ const POSITIVE_EFFECT_COLOR: egui::Color32 = egui::Color32::from_rgb(100, 200, 2
 #[derive(WorldQuery)]
 pub struct PlayerTooltipQuery<'w> {
     pub ability_values: &'w AbilityValues,
+    effective_stats: Option<&'w EffectivePlayerStats>,
     pub character_info: &'w CharacterInfo,
     pub experience_points: &'w ExperiencePoints,
     pub health_points: &'w HealthPoints,
@@ -36,6 +38,17 @@ pub struct PlayerTooltipQuery<'w> {
     pub stat_points: &'w StatPoints,
     pub team: &'w Team,
     pub union_membership: &'w UnionMembership,
+}
+
+impl PlayerTooltipQueryItem<'_, '_> {
+    pub(super) fn mana_cost(&self, base_cost: i32) -> i32 {
+        let save_mana = self.effective_stats.map_or_else(
+            || self.ability_values.get_save_mana(),
+            |stats| stats.save_mana,
+        );
+        let mana_rate = (100 - save_mana) as f32 / 100.0;
+        (base_cost as f32 * mana_rate) as i32
+    }
 }
 
 pub fn get_item_name_color(item_type: ItemType, item_data: &BaseItemData) -> egui::Color32 {
@@ -84,7 +97,7 @@ fn add_stackable_item_name(
     item_data: &BaseItemData,
 ) {
     ui.add(egui::Label::new(
-        egui::RichText::new(item_data.name)
+        egui::RichText::new(&item_data.name)
             .color(get_item_name_color(
                 stackable_item.item.item_type,
                 item_data,
@@ -190,7 +203,7 @@ fn add_equipment_item_add_appraisal(
         );
     } else if let Some(gem_item_data) = game_data.items.get_gem_item(equipment_item.gem as usize) {
         if is_gem {
-            ui.colored_label(egui::Color32::YELLOW, gem_item_data.item_data.name);
+            ui.colored_label(egui::Color32::YELLOW, &gem_item_data.item_data.name);
         }
 
         for &(ability_type, value) in gem_item_data.gem_add_ability.iter() {
@@ -309,7 +322,7 @@ fn add_item_description(ui: &mut egui::Ui, game_data: &GameData, item_data: &Bas
         game_data.client_strings.item_weight,
         &item_data.weight.to_string(),
     );
-    ui.label(item_data.description);
+    ui.label(&item_data.description);
 }
 
 fn add_label_key_value(ui: &mut egui::Ui, key: &str, value: &str) {
@@ -328,7 +341,7 @@ pub fn ui_add_item_tooltip(
 ) {
     ui.set_max_width(TOOLTIP_MAX_WIDTH);
     ui.style_mut().visuals.widgets.noninteractive.fg_stroke =
-        egui::Stroke::new(1.0, egui::Color32::WHITE);
+        egui::Stroke::new(1.0_f32, egui::Color32::WHITE);
 
     let item_data = game_data.items.get_base_item(item.get_item_reference());
     if item_data.is_none() {
@@ -1247,8 +1260,7 @@ fn add_skill_use_ability_value(
 
         if let Some(player) = player {
             if matches!(ability_type, AbilityType::Mana) {
-                let use_mana_rate = (100 - player.ability_values.get_save_mana()) as f32 / 100.0;
-                value = (value as f32 * use_mana_rate) as i32;
+                value = player.mana_cost(value);
             }
 
             if let Some(current_value) = ability_values_get_value(
@@ -1301,7 +1313,7 @@ pub fn ui_add_skill_tooltip(
 ) {
     ui.set_max_width(TOOLTIP_MAX_WIDTH);
     ui.style_mut().visuals.widgets.noninteractive.fg_stroke =
-        egui::Stroke::new(1.0, egui::Color32::WHITE);
+        egui::Stroke::new(1.0_f32, egui::Color32::WHITE);
 
     let skill_data = game_data.skills.get_skill(skill_id);
     if skill_data.is_none() {

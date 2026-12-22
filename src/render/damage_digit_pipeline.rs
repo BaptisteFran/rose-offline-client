@@ -1,6 +1,6 @@
 use bevy::{
     app::prelude::*,
-    asset::{load_internal_asset, Assets, Handle, HandleUntyped},
+    asset::{Assets, Handle, HandleUntyped},
     core_pipeline::core_3d::Transparent3d,
     ecs::{
         prelude::*,
@@ -29,7 +29,7 @@ use bevy::{
 use bytemuck::Pod;
 use std::{collections::HashMap, num::NonZeroU64, ops::Range};
 
-use crate::render::{DamageDigitMaterial, DamageDigitRenderData};
+use crate::render::{shader_assets::register_shader, DamageDigitMaterial, DamageDigitRenderData};
 
 pub const DAMAGE_DIGIT_SHADER_HANDLE: HandleUntyped =
     HandleUntyped::weak_from_u64(Shader::TYPE_UUID, 39699708885);
@@ -38,12 +38,7 @@ pub struct DamageDigitRenderPlugin;
 
 impl Plugin for DamageDigitRenderPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            DAMAGE_DIGIT_SHADER_HANDLE,
-            "shaders/damage_digit.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, DAMAGE_DIGIT_SHADER_HANDLE);
 
         let render_app = app.sub_app_mut(RenderApp);
         render_app

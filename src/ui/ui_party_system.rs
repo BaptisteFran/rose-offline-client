@@ -1,440 +1,637 @@
 use bevy::{
-    ecs::query::WorldQuery,
-    prelude::{Assets, Entity, EventReader, EventWriter, Local, Query, Res, ResMut, With},
+    ecs::{query::WorldQuery, system::SystemParam},
+    prelude::{
+        Commands, Entity, EventReader, EventWriter, Local, Query, Res, ResMut, Time, With, World,
+    },
 };
 use bevy_egui::{egui, EguiContexts};
-
+use rose_data::EffectFileId;
 use rose_game_common::{
-    components::{AbilityValues, CharacterInfo, HealthPoints, Level},
+    components::{
+        AbilityValues, CharacterInfo, CharacterUniqueId, EffectivePlayerStats, HealthPoints,
+        StatusEffects,
+    },
     messages::{
-        client::ClientMessage, server::PartyMemberInfo, ClientEntityId, PartyRejectInviteReason,
+        client::ClientMessage,
+        server::{PartyMemberInfo, ServerMessage},
+        ClientEntityId, PartyRejectInviteReason,
     },
 };
 
 use crate::{
     components::{ClientEntity, ClientEntityName, PartyInfo, PartyOwner, PlayerCharacter},
-    events::PartyEvent,
-    resources::{ClientEntityList, GameConnection, SelectedTarget, UiResources},
-    ui::{
-        widgets::{Dialog, Gauge},
-        UiSoundEvent,
-    },
+    events::{ChatboxEvent, MessageBoxEvent, PartyEvent, SpawnEffectData, SpawnEffectEvent},
+    resources::{ClientEntityList, GameConnection, GameData, SelectedTarget, UiResources},
+    rosebrowser_features::RoseBrowserEvent,
+    ui::{rose_style, UiStateWindows},
 };
 
 use super::{
-    widgets::{DrawText, DrawWidget, LoadWidget},
-    DataBindings, UiStateWindows,
+    ui_party_option_system::{PartyOptionsPreferences, PartyRulesUi},
+    ui_status_effects_system::draw_status_effect_tray,
 };
 
-const IID_BTN_ENTRUST: i32 = 11;
-const IID_BTN_BAN: i32 = 12;
-const IID_BTN_LEAVE: i32 = 13;
-const IID_BTN_OPTION: i32 = 14;
-const IID_PARTY_XP_GAUGE: i32 = 1001;
-const IID_PARTY_MEMBER_HP_GAUGE: i32 = 1002;
+const BONUS_REQUIREMENTS: &str = "Requires party members from at least 2 different IP addresses, with no more than 2 on the same one. Experience is still shared.";
+const PARTY_LEVEL_UP_EFFECT: u16 = 297;
 
-#[derive(WorldQuery)]
-pub struct PlayerQuery<'w> {
-    _player_character: With<PlayerCharacter>,
-    entity: Entity,
-    ability_values: &'w AbilityValues,
-    character_info: &'w CharacterInfo,
-    health_points: &'w HealthPoints,
-    level: &'w Level,
-    party_info: Option<&'w PartyInfo>,
+type PromptAction = Box<dyn FnOnce(&mut Commands) + Send + Sync>;
+
+pub(super) fn game_prompt_action(
+    connection: &GameConnection,
+    resolve: impl FnOnce(&World) -> Option<ClientMessage> + Send + Sync + 'static,
+) -> PromptAction {
+    let original_connection = connection.client_message_tx.downgrade();
+    Box::new(move |commands| {
+        commands.add(move |world: &mut World| {
+            let Some(connection) = world.get_resource::<GameConnection>() else {
+                return;
+            };
+            if !original_connection
+                .upgrade()
+                .is_some_and(|tx| tx.same_channel(&connection.client_message_tx))
+            {
+                return;
+            }
+            if let Some(message) = resolve(world) {
+                connection.client_message_tx.send(message).ok();
+            }
+        });
+    })
+}
+
+pub(super) fn confirm_game_action(
+    prompts: &mut EventWriter<MessageBoxEvent>,
+    connection: &GameConnection,
+    message: String,
+    resolve: impl FnOnce(&World) -> Option<ClientMessage> + Send + Sync + 'static,
+) {
+    prompts.send(MessageBoxEvent::Show {
+        message,
+        modal: true,
+        ok: Some(game_prompt_action(connection, resolve)),
+        cancel: Some(Box::new(|_| {})),
+    });
 }
 
 #[derive(WorldQuery)]
 pub struct PartyMemberQuery<'w> {
-    character_info: &'w CharacterInfo,
-    ability_values: &'w AbilityValues,
-    health_points: &'w HealthPoints,
-    level: &'w Level,
+    info: &'w CharacterInfo,
+    abilities: &'w AbilityValues,
+    effective_stats: Option<&'w EffectivePlayerStats>,
+    health: &'w HealthPoints,
+    effects: Option<&'w StatusEffects>,
 }
 
-pub struct PendingPartyInvite {
-    is_create: bool,
-    client_entity_id: ClientEntityId,
-    name: String,
+struct PartyProgress {
+    level: i32,
+    xp: i64,
+    bonus: Option<bool>,
 }
 
-pub struct UiStatePartySystem {
-    pending_invites: Vec<PendingPartyInvite>,
-    party_xp_gauge: Gauge,
-    party_member_health_gauge: Gauge,
-    selected_party_member_index: Option<usize>,
-}
-
-impl Default for UiStatePartySystem {
+impl Default for PartyProgress {
     fn default() -> Self {
         Self {
-            pending_invites: Default::default(),
-            party_xp_gauge: Gauge {
-                id: IID_PARTY_XP_GAUGE,
-                x: 96.0,
-                y: 34.0,
-                width: 111.0,
-                height: 9.0,
-                module_id: 0,
-                foreground_sprite_name: "UI18_GUAGE_PARTYLEVEL".into(),
-                background_sprite_name: "UI18_GUAGE_PARTYLEVEL_BASE".into(),
-                ..Default::default()
-            },
-            party_member_health_gauge: Gauge {
-                id: IID_PARTY_MEMBER_HP_GAUGE,
-                width: 119.0,
-                height: 9.0,
-                module_id: 0,
-                foreground_sprite_name: "UI18_GUAGE_HP".into(),
-                background_sprite_name: "UI18_GUAGE_HP_BASE".into(),
-                ..Default::default()
-            },
-            selected_party_member_index: None,
+            level: 1,
+            xp: 0,
+            bonus: None,
         }
     }
 }
 
+fn party_xp_ceiling(level: i32) -> i64 {
+    let level = i64::from(level.clamp(1, 50));
+    ((level + 7) * (level + 10) * 5) + 200
+}
+
+#[derive(Default)]
+pub struct UiStatePartySystem {
+    player: Option<Entity>,
+    selected_member: Option<CharacterUniqueId>,
+    progress: PartyProgress,
+    rules: PartyRulesUi,
+}
+
+#[derive(SystemParam)]
+pub struct PartyFeedback<'w> {
+    chat: EventWriter<'w, ChatboxEvent>,
+    prompts: EventWriter<'w, MessageBoxEvent>,
+    effects: EventWriter<'w, SpawnEffectEvent>,
+}
+
+#[derive(Clone, Copy)]
+enum PartyAction {
+    Leave,
+    GiveLead(CharacterUniqueId),
+    Kick(CharacterUniqueId),
+}
+
 pub fn ui_party_system(
-    mut ui_state: Local<UiStatePartySystem>,
-    mut ui_state_windows: ResMut<UiStateWindows>,
-    mut ui_sound_events: EventWriter<UiSoundEvent>,
-    mut egui_context: EguiContexts,
-    query_player: Query<PlayerQuery>,
-    query_party_member: Query<PartyMemberQuery>,
-    query_invite: Query<(&ClientEntity, &ClientEntityName)>,
-    mut party_events: EventReader<PartyEvent>,
-    game_connection: Option<Res<GameConnection>>,
-    client_entity_list: Res<ClientEntityList>,
-    ui_resources: Res<UiResources>,
-    dialog_assets: Res<Assets<Dialog>>,
+    mut state: Local<UiStatePartySystem>,
+    mut windows: ResMut<UiStateWindows>,
+    mut preferences: PartyOptionsPreferences,
+    mut egui: EguiContexts,
+    player: Query<(Entity, &CharacterInfo, Option<&PartyInfo>), With<PlayerCharacter>>,
+    nearby: Query<PartyMemberQuery>,
+    invite_sources: Query<(&ClientEntity, &ClientEntityName)>,
+    mut invites: EventReader<PartyEvent>,
+    mut updates: EventReader<RoseBrowserEvent>,
+    mut feedback: PartyFeedback,
+    connection: Option<Res<GameConnection>>,
+    entities: Res<ClientEntityList>,
     mut selected_target: ResMut<SelectedTarget>,
+    game_data: Res<GameData>,
+    ui_resources: Res<UiResources>,
+    time: Res<Time>,
 ) {
-    let player = if let Ok(player) = query_player.get_single() {
-        player
-    } else {
+    let player = player.get_single().ok();
+    let player_entity = player.map(|(entity, ..)| entity);
+    let has_party = player.is_some_and(|(_, _, party)| party.is_some());
+    let party_changed = windows.party_open != has_party;
+    if state.player != player_entity || party_changed {
+        *state = UiStatePartySystem {
+            player: player_entity,
+            ..Default::default()
+        };
+        windows.party_options_open = false;
+    }
+    windows.party_open = has_party;
+
+    let connection = connection
+        .as_deref()
+        .filter(|connection| !connection.client_message_tx.is_closed());
+    for event in invites.iter() {
+        let (source, create) = match *event {
+            PartyEvent::InvitedCreate(source) => (source, true),
+            PartyEvent::InvitedJoin(source) => (source, false),
+            PartyEvent::Created | PartyEvent::Joined | PartyEvent::Deleted => {
+                state.progress = PartyProgress::default();
+                state.selected_member = None;
+                state.rules = PartyRulesUi::default();
+                windows.party_options_open = false;
+                continue;
+            }
+        };
+        if let (Some(player), Some(connection), Ok((client_entity, name))) =
+            (player_entity, connection, invite_sources.get(source))
+        {
+            party_invitation(
+                player,
+                source,
+                client_entity.id,
+                name.as_str(),
+                create,
+                has_party,
+                connection,
+                &mut feedback.prompts,
+            );
+        }
+    }
+
+    let party_updates = updates.iter();
+    let Some((player_entity, me, Some(party))) = player else {
+        // Do not carry events from a previous party into the next one.
+        party_updates.for_each(drop);
         return;
     };
+    let visible_entity = |member: &PartyMemberInfo| {
+        let entity = listed_entity(&entities, member.get_client_entity_id()?)?;
+        let character = nearby.get(entity).ok()?;
+        (character.info.unique_id == member.get_character_id()).then_some(entity)
+    };
 
-    // Add any new incoming invites
-    for event in party_events.iter() {
-        match *event {
-            PartyEvent::InvitedCreate(entity) => {
-                if let Ok((client_entity, client_entity_name)) = query_invite.get(entity) {
-                    ui_state.pending_invites.push(PendingPartyInvite {
-                        is_create: true,
-                        client_entity_id: client_entity.id,
-                        name: client_entity_name.to_string(),
-                    });
+    for RoseBrowserEvent(message) in party_updates {
+        match *message {
+            ServerMessage::PartyUpdateLevelXp {
+                level,
+                xp,
+                is_level_up,
+            } => {
+                state.progress.level = level;
+                state.progress.xp = xp;
+                if is_level_up {
+                    feedback
+                        .chat
+                        .send(ChatboxEvent::System(format!("Party is now level {level}!")));
+                    if let Some(effect) = EffectFileId::new(PARTY_LEVEL_UP_EFFECT) {
+                        for entity in std::iter::once(player_entity).chain(
+                            party
+                                .members
+                                .iter()
+                                .filter(|member| member.get_character_id() != me.unique_id)
+                                .filter_map(visible_entity),
+                        ) {
+                            feedback.effects.send(SpawnEffectEvent::OnEntity(
+                                entity,
+                                None,
+                                SpawnEffectData::with_file_id(effect),
+                            ));
+                        }
+                    }
                 }
             }
-            PartyEvent::InvitedJoin(entity) => {
-                if let Ok((client_entity, client_entity_name)) = query_invite.get(entity) {
-                    ui_state.pending_invites.push(PendingPartyInvite {
-                        is_create: false,
-                        client_entity_id: client_entity.id,
-                        name: client_entity_name.to_string(),
-                    });
+            ServerMessage::PartyXpBonus { active } => {
+                let previous = state.progress.bonus.replace(active);
+                if previous != Some(active) && (previous.is_some() || !active) {
+                    feedback.chat.send(ChatboxEvent::System(if active {
+                        "Party XP bonus is now active.".into()
+                    } else {
+                        format!("Party XP bonus is inactive. {BONUS_REQUIREMENTS}")
+                    }));
                 }
             }
             _ => {}
         }
     }
 
-    let mut i = 0;
-    while i != ui_state.pending_invites.len() {
-        let mut window_open = true;
-        let mut accepted = false;
-        let mut rejected = false;
-        let pending_invite = &ui_state.pending_invites[i];
-
-        if player.party_info.is_none() {
-            egui::Window::new("Party Invite")
-                .id(egui::Id::new(format!(
-                    "party_invite_{}",
-                    &pending_invite.name
-                )))
-                .collapsible(false)
-                .open(&mut window_open)
-                .show(egui_context.ctx_mut(), |ui| {
-                    ui.label(format!(
-                        "{} has invited you to {} a party",
-                        &pending_invite.name,
-                        if pending_invite.is_create {
-                            "create"
-                        } else {
-                            "join"
-                        }
-                    ));
-
-                    if ui.button("Accept").clicked() {
-                        accepted = true;
-                    }
-
-                    if ui.button("Reject").clicked() {
-                        rejected = true;
-                    }
-                });
-        } else {
-            rejected = true;
-        }
-
-        if !window_open {
-            rejected = true;
-        }
-
-        if accepted {
-            if let Some(game_connection) = &game_connection {
-                if pending_invite.is_create {
-                    game_connection
-                        .client_message_tx
-                        .send(ClientMessage::PartyAcceptCreateInvite {
-                            owner_entity_id: pending_invite.client_entity_id,
-                        })
-                        .ok();
-                } else {
-                    game_connection
-                        .client_message_tx
-                        .send(ClientMessage::PartyAcceptJoinInvite {
-                            owner_entity_id: pending_invite.client_entity_id,
-                        })
-                        .ok();
-                }
-            }
-
-            ui_state.pending_invites.remove(i);
-            continue;
-        } else if rejected {
-            if let Some(game_connection) = &game_connection {
-                game_connection
-                    .client_message_tx
-                    .send(ClientMessage::PartyRejectInvite {
-                        reason: PartyRejectInviteReason::Reject,
-                        owner_entity_id: pending_invite.client_entity_id,
-                    })
-                    .ok();
-            }
-
-            ui_state.pending_invites.remove(i);
-            continue;
-        }
-
-        i += 1;
-    }
-
-    let dialog = if let Some(dialog) = dialog_assets.get(&ui_resources.dialog_party) {
-        if ui_state.party_xp_gauge.foreground_sprite.is_none() {
-            ui_state.party_xp_gauge.load_widget(&ui_resources);
-        }
-
-        if ui_state
-            .party_member_health_gauge
-            .foreground_sprite
-            .is_none()
-        {
-            ui_state
-                .party_member_health_gauge
-                .load_widget(&ui_resources);
-        }
-
-        dialog
-    } else {
-        return;
-    };
-
-    let mut response_entrust_button = None;
-    let mut response_kick_button = None;
-    let mut response_leave_button = None;
-    let mut response_option_button = None;
-
-    ui_state_windows.party_open = player.party_info.is_some();
-
-    if let Some(party_info) = player.party_info {
-        let player_is_owner = matches!(party_info.owner, PartyOwner::Player);
-
-        egui::Window::new("Party2")
-            .anchor(egui::Align2::RIGHT_CENTER, [0.0, 0.0])
-            .frame(egui::Frame::none())
-            .title_bar(false)
-            .resizable(false)
-            .default_width(dialog.width)
-            .default_height(dialog.height)
-            .show(egui_context.ctx_mut(), |ui| {
-                dialog.draw(
-                    ui,
-                    DataBindings {
-                        sound_events: Some(&mut ui_sound_events),
-                        gauge: &mut [(IID_PARTY_XP_GAUGE, &0.5, "50%")],
-                        response: &mut [
-                            (IID_BTN_ENTRUST, &mut response_entrust_button),
-                            (IID_BTN_BAN, &mut response_kick_button),
-                            (IID_BTN_LEAVE, &mut response_leave_button),
-                            (IID_BTN_OPTION, &mut response_option_button),
-                        ],
-                        visible: &mut [
-                            (IID_BTN_BAN, player_is_owner),
-                            (IID_BTN_ENTRUST, player_is_owner),
-                        ],
-                        ..Default::default()
-                    },
-                    |ui, bindings| {
-                        ui.add_label_at(
-                            egui::pos2(35.0, 7.0),
-                            egui::RichText::new("Party").color(egui::Color32::BLACK),
-                        );
-
-                        ui.add_label_at(egui::pos2(17.0, 34.0), format!("Party Level: {}", 1));
-
-                        ui_state.party_xp_gauge.draw_widget(ui, bindings);
-
-                        ui.vertical(|ui| {
-                            for (index, member) in party_info.members.iter().enumerate() {
-                                let (rect, response) = ui.allocate_exact_size(
-                                    egui::vec2(220.0, 45.0),
-                                    egui::Sense::click(),
+    let owner = owner_id(party, me.unique_id);
+    let is_owner = matches!(party.owner, PartyOwner::Player);
+    let ctx = egui.ctx_mut();
+    let start_position = ctx.input(|input| {
+        let screen = input.screen_rect();
+        egui::pos2(screen.right() - 50.0, screen.center().y)
+    });
+    let window = egui::Window::new("Party")
+        .id(egui::Id::new("rose_party"))
+        .pivot(egui::Align2::RIGHT_CENTER)
+        .default_pos(start_position)
+        .frame(rose_style::panel())
+        .default_size([260.0, 245.0])
+        .min_width(220.0)
+        .min_height(150.0)
+        .show(ctx, |ui| {
+            draw_progress(ui, &state.progress);
+            ui.separator();
+            let footer = if windows.party_options_open {
+                145.0
+            } else {
+                42.0
+            };
+            egui::ScrollArea::vertical()
+                .max_height((ui.available_height() - footer).max(64.0))
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for member in party
+                        .members
+                        .iter()
+                        .filter(|member| member.get_character_id() != me.unique_id)
+                    {
+                        let id = member.get_character_id();
+                        let entity = visible_entity(member);
+                        let nearby = entity.and_then(|entity| nearby.get(entity).ok());
+                        let selected = state.selected_member == Some(id)
+                            || entity
+                                .is_some_and(|entity| selected_target.selected == Some(entity));
+                        ui.push_id(id, |ui| {
+                            let label = member_label(
+                                member.get_name(),
+                                owner == Some(id),
+                                member.get_client_entity_id().is_some(),
+                            );
+                            if ui.selectable_label(selected, label).clicked() {
+                                state.selected_member = Some(id);
+                                // Dead characters are valid targets for resurrection.
+                                if let Some(entity) = entity {
+                                    selected_target.selected = Some(entity);
+                                }
+                            }
+                            if let Some(local) = &nearby {
+                                draw_hp(ui, local.health.hp, local.abilities.get_max_health());
+                            } else if let PartyMemberInfo::Online(info) = member {
+                                draw_hp(ui, info.health_points.hp, info.max_health);
+                            }
+                            if let Some(effects) = nearby.and_then(|local| local.effects) {
+                                draw_status_effect_tray(
+                                    ui,
+                                    effects,
+                                    &game_data,
+                                    &ui_resources,
+                                    &time,
+                                    true,
                                 );
-                                {
-                                    let ui = &mut ui.child_ui(rect, egui::Layout::default());
-                                    let selected =
-                                        ui_state.selected_party_member_index == Some(index);
-                                    let (online, name) = match member {
-                                        PartyMemberInfo::Online(member_info) => {
-                                            if let Some(party_member) = client_entity_list
-                                                .get(member_info.entity_id)
-                                                .and_then(|entity| {
-                                                    query_party_member.get(entity).ok()
-                                                })
-                                            {
-                                                let hp_percent = party_member.health_points.hp
-                                                    as f32
-                                                    / party_member.ability_values.get_max_health()
-                                                        as f32;
-
-                                                ui_state.party_member_health_gauge.x = 220.0
-                                                    - ui_state.party_member_health_gauge.width;
-                                                ui_state.party_member_health_gauge.y = 25.0;
-                                                ui_state.party_member_health_gauge.draw_widget(
-                                                    ui,
-                                                    &mut DataBindings {
-                                                        gauge: &mut [(
-                                                            IID_PARTY_MEMBER_HP_GAUGE,
-                                                            &hp_percent,
-                                                            &format!("{:.2}%", 100.0 * hp_percent),
-                                                        )],
-                                                        ..Default::default()
-                                                    },
-                                                );
-                                            }
-
-                                            (true, &member_info.name)
-                                        }
-                                        PartyMemberInfo::Offline(member_info) => {
-                                            (false, &member_info.name)
-                                        }
-                                    };
-
-                                    ui.add_label_at(
-                                        egui::pos2(4.0, 26.0),
-                                        egui::RichText::new(name).color(egui::Color32::BLACK),
-                                    );
-                                    ui.add_label_at(
-                                        egui::pos2(3.0, 25.0),
-                                        egui::RichText::new(name).color(if selected {
-                                            egui::Color32::RED
-                                        } else if online {
-                                            egui::Color32::WHITE
-                                        } else {
-                                            egui::Color32::GRAY
-                                        }),
-                                    );
-                                }
-
-                                if response.clicked() {
-                                    if let Some(entity) = member
-                                        .get_client_entity_id()
-                                        .and_then(|entity_id| client_entity_list.get(entity_id))
-                                    {
-                                        selected_target.selected = Some(entity);
-                                    }
-
-                                    ui_state.selected_party_member_index = Some(index);
-                                }
+                            } else if let PartyMemberInfo::Online(info) = member {
+                                let effects = StatusEffects {
+                                    active: info.status_effects.clone(),
+                                    ..Default::default()
+                                };
+                                draw_status_effect_tray(
+                                    ui,
+                                    &effects,
+                                    &game_data,
+                                    &ui_resources,
+                                    &time,
+                                    true,
+                                );
                             }
                         });
-                    },
-                );
-            });
-
-        if player_is_owner {
-            if let Some(selected_party_member) = ui_state
-                .selected_party_member_index
-                .and_then(|index| party_info.members.get(index))
-            {
-                if player.character_info.unique_id != selected_party_member.get_character_id() {
-                    if response_kick_button.as_ref().map_or(false, |x| x.clicked()) {
-                        if let Some(game_connection) = &game_connection {
-                            game_connection
-                                .client_message_tx
-                                .send(ClientMessage::PartyKick {
-                                    character_id: selected_party_member.get_character_id(),
-                                })
-                                .ok();
+                    }
+                    if ui
+                        .selectable_label(
+                            selected_target.selected == Some(player_entity),
+                            member_label(&me.name, is_owner, true),
+                        )
+                        .clicked()
+                    {
+                        selected_target.selected = Some(player_entity);
+                        state.selected_member = None;
+                    }
+                    if let Ok(local) = nearby.get(player_entity) {
+                        let max_hp = local.effective_stats.map_or_else(
+                            || local.abilities.get_max_health(),
+                            |stats| stats.max_health,
+                        );
+                        draw_hp(ui, local.health.hp, max_hp);
+                        if let Some(effects) = local.effects {
+                            draw_status_effect_tray(
+                                ui,
+                                effects,
+                                &game_data,
+                                &ui_resources,
+                                &time,
+                                true,
+                            );
                         }
                     }
-
-                    if let Some(selected_client_entity_id) =
-                        selected_party_member.get_client_entity_id()
-                    {
-                        if response_entrust_button
-                            .as_ref()
-                            .map_or(false, |x| x.clicked())
-                        {
-                            if let Some(game_connection) = &game_connection {
-                                game_connection
-                                    .client_message_tx
-                                    .send(ClientMessage::PartyChangeOwner {
-                                        new_owner_entity_id: selected_client_entity_id,
-                                    })
-                                    .ok();
-                            }
-                        }
+                });
+            ui.separator();
+            let mut action = None;
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(connection.is_some(), rose_style::button("Leave"))
+                    .clicked()
+                {
+                    action = Some(PartyAction::Leave);
+                }
+                let give_lead = ui.add_enabled(
+                    is_owner && connection.is_some(),
+                    rose_style::button("Give Lead"),
+                );
+                if give_lead
+                    .on_disabled_hover_text("Only the party leader can give leadership.")
+                    .clicked()
+                {
+                    let target = selected_target
+                        .selected
+                        .and_then(|target| {
+                            party
+                                .members
+                                .iter()
+                                .find(|member| visible_entity(member) == Some(target))
+                        })
+                        .filter(|member| member.get_character_id() != me.unique_id);
+                    if let Some(target) = target {
+                        action = Some(PartyAction::GiveLead(target.get_character_id()));
+                    } else {
+                        feedback.chat.send(ChatboxEvent::System(
+                            "Select another visible party member to give leadership to.".into(),
+                        ));
                     }
                 }
+                if ui.add(rose_style::button("Options")).clicked() {
+                    windows.party_options_open = !windows.party_options_open;
+                }
+                if let Some(member) = is_owner
+                    .then_some(state.selected_member)
+                    .flatten()
+                    .and_then(|id| {
+                        party
+                            .members
+                            .iter()
+                            .find(|member| member.get_character_id() == id && id != me.unique_id)
+                    })
+                {
+                    if ui
+                        .add_enabled(connection.is_some(), rose_style::button("Kick"))
+                        .on_hover_text(format!("Kick {}", member.get_name()))
+                        .clicked()
+                    {
+                        action = Some(PartyAction::Kick(member.get_character_id()));
+                    }
+                }
+            });
+            if windows.party_options_open {
+                state.rules.draw(ui, party, connection, &mut preferences);
+            }
+            action
+        });
+    if let Some(window) = window {
+        match window.inner {
+            None => windows.party_options_open = false,
+            Some(Some(action)) => {
+                if let Some(connection) = connection {
+                    confirm_party_action(
+                        action,
+                        player_entity,
+                        me.unique_id,
+                        party,
+                        connection,
+                        &mut feedback.prompts,
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn member_label(name: &str, leader: bool, online: bool) -> String {
+    let role = if leader { " (Leader)" } else { "" };
+    let presence = if online { "" } else { " (Offline)" };
+    format!("{name}{role}{presence}")
+}
+
+fn draw_hp(ui: &mut egui::Ui, hp: i32, max_hp: i32) {
+    if max_hp > 0 {
+        let hp = hp.clamp(0, max_hp);
+        ui.add(egui::ProgressBar::new(hp as f32 / max_hp as f32).fill(egui::Color32::DARK_RED))
+            .on_hover_text(format!("{hp} / {max_hp} HP"));
+    }
+}
+
+fn draw_progress(ui: &mut egui::Ui, progress: &PartyProgress) {
+    ui.horizontal(|ui| {
+        ui.strong(format!("Level: {}", progress.level));
+        if let Some(active) = progress.bonus {
+            let label = if active { "Party XP bonus: active" } else { "Party XP bonus: inactive" };
+            let color = if active { egui::Color32::LIGHT_GREEN } else { ui.visuals().weak_text_color() };
+            ui.colored_label(color, "XP+").on_hover_ui(|ui| {
+                ui.strong(label);
+                if active {
+                    let bonus_percent = progress.level.clamp(0, 50) * 2;
+                    ui.label(format!("Shared experience is increased by {bonus_percent}% (+2% per party level, up to +100%)."));
+                } else {
+                    ui.label(BONUS_REQUIREMENTS);
+                }
+            });
+        }
+        let ceiling = party_xp_ceiling(progress.level);
+        ui.add(egui::ProgressBar::new((progress.xp as f32 / ceiling as f32).clamp(0.0, 1.0)).show_percentage())
+            .on_hover_text(format!("{} / {ceiling} party XP", progress.xp));
+    });
+}
+
+fn listed_entity(entities: &ClientEntityList, id: ClientEntityId) -> Option<Entity> {
+    entities.client_entities.get(id.0).copied().flatten()
+}
+
+fn owner_id(party: &PartyInfo, player: CharacterUniqueId) -> Option<CharacterUniqueId> {
+    match party.owner {
+        PartyOwner::Player => Some(player),
+        PartyOwner::Character(id) => Some(id),
+        PartyOwner::Unknown => None,
+    }
+}
+
+fn confirm_party_action(
+    action: PartyAction,
+    player: Entity,
+    player_id: CharacterUniqueId,
+    party: &PartyInfo,
+    connection: &GameConnection,
+    prompts: &mut EventWriter<MessageBoxEvent>,
+) {
+    let original_owner = owner_id(party, player_id);
+    let find_member = move |party: &PartyInfo, id| {
+        party
+            .members
+            .iter()
+            .position(|m| m.get_character_id() == id)
+    };
+    let question = match action {
+        PartyAction::Leave => "Are you sure you want to leave the party?".into(),
+        PartyAction::GiveLead(id) | PartyAction::Kick(id) => {
+            let Some(index) = find_member(party, id) else {
+                return;
+            };
+            let name = party.members[index].get_name();
+            match action {
+                PartyAction::GiveLead(_) => format!("Give party leadership to {name}?"),
+                _ => format!("Kick {name} from the party?"),
             }
         }
-
-        if response_leave_button
-            .as_ref()
-            .map_or(false, |x| x.clicked())
-        {
-            if let Some(game_connection) = &game_connection {
-                game_connection
-                    .client_message_tx
-                    .send(ClientMessage::PartyLeave)
-                    .ok();
+    };
+    confirm_game_action(prompts, connection, question, move |world| {
+        let party = world.get::<PartyInfo>(player)?;
+        if owner_id(party, player_id) != original_owner {
+            return None;
+        }
+        match action {
+            PartyAction::Leave => Some(ClientMessage::PartyLeave),
+            PartyAction::GiveLead(id) | PartyAction::Kick(id)
+                if id != player_id && matches!(party.owner, PartyOwner::Player) =>
+            {
+                let member = &party.members[find_member(party, id)?];
+                if matches!(action, PartyAction::Kick(_)) {
+                    return Some(ClientMessage::PartyKick { character_id: id });
+                }
+                let client_id = member.get_client_entity_id()?;
+                let entity = listed_entity(world.get_resource::<ClientEntityList>()?, client_id)?;
+                let character = world.get::<CharacterInfo>(entity)?;
+                (character.unique_id == id).then_some(ClientMessage::PartyChangeOwner {
+                    new_owner_entity_id: client_id,
+                })
             }
+            _ => None,
         }
+    });
+}
 
-        if response_option_button
-            .as_ref()
-            .map_or(false, |x| x.clicked())
-        {
-            ui_state_windows.party_options_open = !ui_state_windows.party_options_open;
-        }
+fn party_invitation(
+    player: Entity,
+    source: Entity,
+    source_id: ClientEntityId,
+    name: &str,
+    create: bool,
+    has_party: bool,
+    connection: &GameConnection,
+    prompts: &mut EventWriter<MessageBoxEvent>,
+) {
+    let reject = ClientMessage::PartyRejectInvite {
+        reason: PartyRejectInviteReason::Reject,
+        owner_entity_id: source_id,
+    };
+    if has_party {
+        connection.client_message_tx.send(reject).ok();
+        return;
+    }
+    let same_inviter = move |world: &World| {
+        world.get::<PlayerCharacter>(player).is_some()
+            && world
+                .get::<ClientEntity>(source)
+                .is_some_and(|entity| entity.id == source_id)
+    };
+    prompts.send(MessageBoxEvent::Show {
+        message: format!(
+            "{name} invited you to {} a party.",
+            if create { "create" } else { "join" }
+        ),
+        modal: true,
+        ok: Some(game_prompt_action(connection, move |world| {
+            if !same_inviter(world) {
+                return None;
+            }
+            Some(if world.get::<PartyInfo>(player).is_some() {
+                ClientMessage::PartyRejectInvite {
+                    reason: PartyRejectInviteReason::Reject,
+                    owner_entity_id: source_id,
+                }
+            } else if create {
+                ClientMessage::PartyAcceptCreateInvite {
+                    owner_entity_id: source_id,
+                }
+            } else {
+                ClientMessage::PartyAcceptJoinInvite {
+                    owner_entity_id: source_id,
+                }
+            })
+        })),
+        cancel: Some(game_prompt_action(connection, move |world| {
+            same_inviter(world).then_some(reject)
+        })),
+    });
+}
 
-        if let Some(button) = response_entrust_button {
-            button.on_hover_text("Entrust as Leader");
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::ecs::system::CommandQueue;
 
-        if let Some(button) = response_kick_button {
-            button.on_hover_text("Kick Member");
-        }
+    #[test]
+    fn party_progress_uses_web_thresholds() {
+        assert_eq!(party_xp_ceiling(1), 640);
+        assert_eq!(party_xp_ceiling(50), 17_300);
+        assert_eq!(PartyProgress::default().bonus, None);
+    }
 
-        if let Some(button) = response_leave_button {
-            button.on_hover_text("Leave Party");
-        }
+    #[test]
+    fn stale_confirmation_cannot_send_on_a_replacement_connection() {
+        let mut world = World::new();
+        let new_connection = || {
+            let (client_message_tx, receiver) = tokio::sync::mpsc::unbounded_channel();
+            let (_, server_message_rx) = crossbeam_channel::unbounded();
+            (
+                GameConnection {
+                    client_message_tx,
+                    server_message_rx,
+                },
+                receiver,
+            )
+        };
+        let (connection, mut receiver) = new_connection();
+        let action = game_prompt_action(&connection, |_| Some(ClientMessage::PartyLeave));
+        world.insert_resource(connection);
+        let mut queue = CommandQueue::default();
+        action(&mut Commands::new(&mut queue, &world));
+        queue.apply(&mut world);
+        assert!(matches!(receiver.try_recv(), Ok(ClientMessage::PartyLeave)));
 
-        if let Some(button) = response_option_button {
-            button.on_hover_text("Party Options");
-        }
+        let action = game_prompt_action(world.resource::<GameConnection>(), |_| {
+            Some(ClientMessage::PartyLeave)
+        });
+        let (replacement, mut replacement_receiver) = new_connection();
+        world.insert_resource(replacement);
+        action(&mut Commands::new(&mut queue, &world));
+        queue.apply(&mut world);
+        assert!(receiver.try_recv().is_err());
+        assert!(replacement_receiver.try_recv().is_err());
     }
 }

@@ -1,13 +1,14 @@
-use std::num::NonZeroU32;
+use std::{fmt::Write as _, num::NonZeroU32};
 
 use bevy::{
-    asset::{load_internal_asset, Handle},
+    asset::Handle,
     pbr::{
         DrawMesh, DrawPrepass, MeshPipelineKey, SetMaterialBindGroup, SetMeshBindGroup,
         SetMeshViewBindGroup,
     },
     prelude::{
-        AlphaMode, App, FromWorld, HandleUntyped, Material, MaterialPlugin, Mesh, Plugin, World,
+        AlphaMode, App, Assets, FromWorld, HandleUntyped, Material, MaterialPlugin, Mesh, Plugin,
+        World,
     },
     reflect::{TypePath, TypeUuid},
     render::{
@@ -20,15 +21,17 @@ use bevy::{
             BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource,
             BindingType, BlendComponent, BlendFactor, BlendOperation, BlendState, FilterMode,
             PreparedBindGroup, RenderPipelineDescriptor, SamplerBindingType, SamplerDescriptor,
-            ShaderStages, SpecializedMeshPipelineError, TextureSampleType, TextureViewDimension,
-            VertexFormat,
+            ShaderStages, Source, SpecializedMeshPipelineError, TextureSampleType,
+            TextureViewDimension, VertexFormat,
         },
-        renderer::RenderDevice,
+        renderer::{RenderAdapterInfo, RenderDevice},
+        settings::Backends,
         texture::{FallbackImage, Image},
     },
 };
 
 use crate::render::{
+    shader_assets::register_shader,
     zone_lighting::{SetZoneLightingBindGroup, ZoneLightingUniformMeta},
     MESH_ATTRIBUTE_UV_1,
 };
@@ -48,12 +51,7 @@ pub struct TerrainMaterialPlugin {
 
 impl Plugin for TerrainMaterialPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            TERRAIN_MATERIAL_SHADER_HANDLE,
-            "shaders/terrain_material.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, TERRAIN_MATERIAL_SHADER_HANDLE);
 
         app.add_plugins(MaterialPlugin::<
             TerrainMaterial,
@@ -64,6 +62,51 @@ impl Plugin for TerrainMaterialPlugin {
             ..Default::default()
         });
     }
+
+    fn finish(&self, app: &mut App) {
+        let vulkan = app
+            .world
+            .get_resource::<RenderAdapterInfo>()
+            .is_some_and(|adapter| Backends::from(adapter.backend) == Backends::VULKAN);
+        if !vulkan {
+            return;
+        }
+
+        let mut shaders = app.world.resource_mut::<Assets<Shader>>();
+        let shader = shaders
+            .get_mut(&TERRAIN_MATERIAL_SHADER_HANDLE.typed())
+            .unwrap();
+        if let Source::Wgsl(source) = &mut shader.source {
+            if source.contains("#ifdef TERRAIN_STATIC_TILE_SAMPLING") {
+                *source = vulkan_terrain_shader(source).into();
+            } else {
+                bevy::log::warn!("Update the native asset pack for the Vulkan terrain shader fix");
+            }
+        }
+    }
+}
+
+fn vulkan_terrain_shader(source: &str) -> String {
+    // Naga 0.12's SPIR-V writer marks the descriptor pointer NonUniform, but
+    // not the sampled image. A flat tile ID can still differ between fragments
+    // of the same draw. Constant indices avoid the broken SPIR-V path.
+    let mut shader = format!(
+        "#define TERRAIN_STATIC_TILE_SAMPLING\n#define TERRAIN_TILE_TEXTURE_COUNT {TERRAIN_MATERIAL_MAX_TEXTURES}\n{source}\n"
+    );
+    shader.push_str(
+        "fn sample_terrain_tile(index: u32, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n    switch index {\n",
+    );
+    for slot in 1..TERRAIN_MATERIAL_MAX_TEXTURES {
+        writeln!(
+            shader,
+            "        case {slot}u: {{ return textureSampleGrad(tile_array_texture[{slot}u], tile_array_sampler, uv, dx, dy); }}"
+        )
+        .unwrap();
+    }
+    shader.push_str(
+        "        default: { return textureSampleGrad(tile_array_texture[0u], tile_array_sampler, uv, dx, dy); }\n    }\n}\n",
+    );
+    shader
 }
 
 #[derive(Clone)]

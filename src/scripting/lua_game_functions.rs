@@ -1,17 +1,18 @@
-use bevy::prelude::Resource;
+use bevy::prelude::{Entity, Resource};
 use std::collections::HashMap;
 
 use rose_game_common::{components::CharacterGender, messages::ClientEntityId};
 
 use crate::{
     events::{BankEvent, ClanDialogEvent, NpcStoreEvent},
+    rosebrowser_features::{ArtisanRequest, RefineRequest},
     scripting::{
         lua4::Lua4Value,
         lua_game_constants::{
             SV_BIRTH, SV_CHA, SV_CLASS, SV_CON, SV_DEX, SV_EXP, SV_FAME, SV_INT, SV_LEVEL, SV_RANK,
             SV_SEN, SV_SEX, SV_STR, SV_UNION,
         },
-        ScriptFunctionContext, ScriptFunctionResources,
+        LuaUserValueEntity, ScriptFunctionContext, ScriptFunctionResources,
     },
 };
 
@@ -37,6 +38,9 @@ impl Default for LuaGameFunctions {
         closures.insert("GF_getVariable".into(), GF_getVariable);
         closures.insert("GF_openBank".into(), GF_openBank);
         closures.insert("GF_openStore".into(), GF_openStore);
+        closures.insert("GF_openSeparate".into(), GF_openSeparate);
+        closures.insert("GF_openUpgrade".into(), GF_openUpgrade);
+        closures.insert("GF_openUpgradeNormal".into(), GF_openUpgrade);
         closures.insert("GF_organizeClan".into(), GF_organizeClan);
 
         /*
@@ -72,8 +76,6 @@ impl Default for LuaGameFunctions {
         GF_moveEvent
         GF_moveXY
         GF_openDeliveryStore
-        GF_openSeparate
-        GF_openUpgrade
         GF_playEffect
         GF_playSound
         GF_putoffItem
@@ -172,6 +174,45 @@ fn GF_openStore(
     vec![]
 }
 
+fn npc_service_owner(context: &ScriptFunctionContext, parameters: &[Lua4Value]) -> Option<Entity> {
+    // Older .CONs pass a literal (often 1), not a zone-scoped network entity ID.
+    (*context.conversation_owner)
+        .or_else(|| {
+            parameters
+                .first()?
+                .to_user_type::<LuaUserValueEntity>()
+                .ok()?
+                .owner_entity
+        })
+        .filter(|&entity| context.query_npc.get(entity).is_ok())
+}
+
+#[allow(non_snake_case)]
+fn GF_openSeparate(
+    _resources: &ScriptFunctionResources,
+    context: &mut ScriptFunctionContext,
+    parameters: Vec<Lua4Value>,
+) -> Vec<Lua4Value> {
+    if let Some(entity) = npc_service_owner(context, &parameters) {
+        context
+            .artisan_requests
+            .send(ArtisanRequest::NpcDisassemble(entity));
+    }
+    vec![]
+}
+
+#[allow(non_snake_case)]
+fn GF_openUpgrade(
+    _resources: &ScriptFunctionResources,
+    context: &mut ScriptFunctionContext,
+    parameters: Vec<Lua4Value>,
+) -> Vec<Lua4Value> {
+    if let Some(entity) = npc_service_owner(context, &parameters) {
+        context.refine_requests.send(RefineRequest::Npc(entity));
+    }
+    vec![]
+}
+
 #[allow(non_snake_case)]
 fn GF_organizeClan(
     _resources: &ScriptFunctionResources,
@@ -181,4 +222,47 @@ fn GF_organizeClan(
     context.clan_dialog_events.send(ClanDialogEvent::Open);
 
     vec![]
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use bevy::{ecs::system::SystemState, prelude::App};
+    use rose_data::NpcId;
+    use rose_game_common::components::Npc;
+
+    use super::*;
+    use crate::events::{ChatboxEvent, SystemFuncEvent};
+
+    #[test]
+    fn artisan_and_refining_callbacks_use_only_the_conversation_npc() {
+        let functions = LuaGameFunctions::default();
+        assert!(functions.closures.contains_key("GF_openSeparate"));
+        assert!(functions.closures.contains_key("GF_openUpgrade"));
+        assert!(functions.closures.contains_key("GF_openUpgradeNormal"));
+
+        let mut app = App::new();
+        app.add_event::<BankEvent>()
+            .add_event::<ChatboxEvent>()
+            .add_event::<ClanDialogEvent>()
+            .add_event::<NpcStoreEvent>()
+            .add_event::<RefineRequest>()
+            .add_event::<ArtisanRequest>()
+            .add_event::<SystemFuncEvent>();
+        let not_npc = app.world.spawn_empty().id();
+        let npc = app.world.spawn(Npc::new(NpcId::new(1).unwrap(), 0)).id();
+        let mut params = SystemState::<ScriptFunctionContext>::new(&mut app.world);
+        let mut context = params.get_mut(&mut app.world);
+
+        assert_eq!(npc_service_owner(&context, &[1.into()]), None);
+        let event = Lua4Value::UserData(Arc::new(LuaUserValueEntity {
+            owner_entity: Some(npc),
+        }));
+        assert_eq!(npc_service_owner(&context, &[event.clone()]), Some(npc));
+        *context.conversation_owner = Some(npc);
+        assert_eq!(npc_service_owner(&context, &[1.into()]), Some(npc));
+        *context.conversation_owner = Some(not_npc);
+        assert_eq!(npc_service_owner(&context, &[event]), None);
+    }
 }

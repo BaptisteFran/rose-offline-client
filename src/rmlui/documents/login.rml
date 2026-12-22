@@ -1,0 +1,22 @@
+<rml>
+<head>
+  <title>Login</title>
+  <link type="text/rcss" href="login.rcss" />
+</head>
+<body id="login-root">
+  <div class="login-placement">
+    <div id="login-window">
+      <div class="login-card">
+        <div class="login-title">Login</div>
+        <div class="login-panel">
+          <div id="login-username" class="login-field" />
+          <div id="login-password" class="login-field" />
+          <div id="login-submit" class="login-button">Login</div>
+          <div id="login-account-link" class="login-link login-hidden">Create or recover an account ↗</div>
+          <div id="login-exit" class="login-button">Exit</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

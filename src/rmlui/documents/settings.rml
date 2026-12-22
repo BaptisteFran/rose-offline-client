@@ -1,0 +1,21 @@
+<rml>
+<head>
+  <title>Options</title>
+  <link type="text/rcss" href="settings.rcss" />
+</head>
+<body id="options-root">
+  <div id="options-backdrop" />
+  <div id="options-window">
+    <div id="options-titlebar">Options</div>
+    <button id="options-close" class="options-button" aria-label="Close options"><span>×</span></button>
+    <div id="options-tabs">
+      <button id="options-tab-gameplay" class="options-button"><span>Gameplay</span></button>
+      <button id="options-tab-graphics" class="options-button"><span>Graphics</span></button>
+      <button id="options-tab-sound" class="options-button"><span>Sound</span></button>
+      <button id="options-tab-account" class="options-button"><span>Account</span></button>
+      <button id="options-tab-about" class="options-button"><span>About</span></button>
+    </div>
+    <div id="options-content" />
+  </div>
+</body>
+</rml>

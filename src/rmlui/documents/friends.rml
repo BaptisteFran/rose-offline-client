@@ -1,0 +1,41 @@
+<rml>
+<head>
+  <title>Friends</title>
+  <link type="text/rcss" href="friends.rcss" />
+</head>
+<body id="friends-root" class="progression-root">
+  <div id="friends-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="friends-titlebar" class="progression-titlebar"><span>Friends</span></div>
+    <button id="friends-close" class="progression-button progression-close" aria-label="Close Friends">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="friends-controls" class="progression-scroll">
+      <div class="friends-tools">
+        <div id="friends-count"/>
+        <button id="friends-refresh" class="progression-button friends-tool"><span>Refresh</span></button>
+      </div>
+      <div class="friends-tools">
+        <div id="friends-name-editor" aria-label="Player name"><span id="friends-name-value">Player name</span></div>
+        <button id="friends-add" class="progression-button friends-tool"><span>Add friend</span></button>
+      </div>
+      <div id="friends-confirmation" class="progression-hidden"/>
+      <div id="friends-feedback" class="friends-note progression-hidden"/>
+    </div>
+    <div id="friends-scroll" class="progression-well progression-scroll">
+      <div id="friends-requests-section" class="progression-hidden">
+        <div class="friends-heading">Pending requests</div>
+        <div id="friends-requests"/>
+      </div>
+      <div id="friends-columns" class="friends-heading friends-row">
+        <div class="friends-status">Status</div>
+        <div class="friends-name">Name</div>
+        <div class="friends-action-column">Actions</div>
+      </div>
+      <div id="friends-empty" class="progression-empty">Waiting for the friend list…</div>
+      <div id="friends-members"/>
+    </div>
+  </div>
+</body>
+</rml>

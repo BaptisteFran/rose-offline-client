@@ -1,0 +1,131 @@
+/* serverselect.html geometry with the Modern mobile-panels.less cascade. */
+div { display: block; }
+
+#server-select-root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  font-family: Tahoma;
+  font-size: 13px;
+  color: #f5edda;
+}
+
+.server-select-placement {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#server-select-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 250px;
+  height: 300px;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 5px;
+  border: 1px #dfce9b94;
+  border-radius: 8px;
+  background-color: #072a2fed;
+  decorator: vertical-gradient(#2f726e75 #07202933);
+  pointer-events: auto;
+}
+
+.server-select-corner { position: absolute; width: 13px; height: 13px; border-color: #dfce9b; pointer-events: none; z-index: 1; }
+.server-select-corner-tl { top: 3px; left: 3px; border-width: 1px 0 0 1px; }
+.server-select-corner-tr { top: 3px; right: 3px; border-width: 1px 1px 0 0; }
+.server-select-corner-bl { bottom: 3px; left: 3px; border-width: 0 0 1px 1px; }
+.server-select-corner-br { bottom: 3px; right: 3px; border-width: 0 1px 1px 0; }
+
+.server-select-title {
+  box-sizing: border-box;
+  flex: 0 0 48px;
+  margin: -5px -5px 8px;
+  padding: 13px 10px 11px 14px;
+  border-bottom: 1px #dfce9b59;
+  decorator: horizontal-gradient(#599a8a29 transparent);
+  font-family: Georgia;
+  font-size: 17px;
+  line-height: 23px;
+  letter-spacing: .6px;
+  font-effect: shadow(0px 1px #001219cc);
+}
+
+#server-select-worlds, #server-select-channels, #server-select-channel-list {
+  flex: 1 1 0px;
+  min-height: 0;
+}
+#server-select-channels { display: flex; flex-direction: column; margin-top: 5px; }
+#server-select-channels.server-select-hidden, .server-select-hidden { display: none; }
+.server-select-channel-label { margin-bottom: 3px; color: #bbd0c8; }
+
+/* Keep the scrolling clips square; rounded clips need a stencil mask. */
+.server-select-list {
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px #dfce9b47;
+  background-color: #052327a6;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.server-select-list scrollbarvertical { width: 6px; background-color: #041e2480; }
+.server-select-list scrollbarvertical sliderbar { min-height: 8px; background-color: #dfce9b8c; }
+
+.server-select-row {
+  padding: 3px;
+  margin-bottom: 3px;
+  min-height: 15px;
+  border-left: 2px transparent;
+  border-radius: 3px;
+  background-color: #2e68641f;
+  cursor: pointer;
+}
+.server-select-row-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.server-select-row:hover, .server-select-row.server-select-selected {
+  border-left-color: #dfce9b;
+  background-color: #3e85785c;
+}
+.server-select-message { margin-top: 5px; color: #bbd0c8; }
+
+.server-select-actions { display: flex; flex-shrink: 0; gap: 5px; margin-top: 5px; }
+.server-select-button {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  height: 22px;
+  border: 1px #dfce9b94;
+  border-radius: 5px;
+  decorator: vertical-gradient(#266968f0 #0d3d43f5);
+  font-effect: shadow(0px 1px #0012198c);
+  line-height: 19px;
+  text-align: center;
+  cursor: pointer;
+}
+#server-select-connect { flex: 3 1 auto; position: relative; }
+.server-select-connect-hit { position: absolute; top: -1px; right: -1px; bottom: -1px; left: -1px; line-height: 21px; }
+.server-select-button:hover {
+  color: #fff6df;
+  border-color: #dfce9b;
+  decorator: vertical-gradient(#337f78f7 #124d50f7);
+}
+.server-select-button:active { decorator: vertical-gradient(#317e78 #164e56); }
+.server-select-button.server-select-disabled {
+  pointer-events: none;
+  opacity: .45;
+  border-color: #bbd0c84d;
+  background-color: #052327a6;
+  decorator: none;
+}
+
+@media (max-height: 500px) {
+  #server-select-window { width: 200px; height: 240px; }
+  .server-select-title { flex-basis: 38px; padding: 8px 10px 6px 10px; }
+}

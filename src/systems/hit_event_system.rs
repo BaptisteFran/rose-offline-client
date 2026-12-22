@@ -1,6 +1,8 @@
 use bevy::{
     ecs::query::WorldQuery,
-    prelude::{Commands, Entity, EventReader, EventWriter, GlobalTransform, Query, Res, ResMut},
+    prelude::{
+        Commands, Entity, EventReader, EventWriter, GlobalTransform, Or, Query, Res, ResMut, With,
+    },
 };
 
 use rose_game_common::{
@@ -10,8 +12,8 @@ use rose_game_common::{
 
 use crate::{
     components::{
-        ClientEntity, ClientEntityType, Dead, ModelHeight, NextCommand, PendingDamageList,
-        PendingSkillEffectList, PendingSkillTargetList,
+        ClientEntity, ClientEntityType, Dead, DetachedWeaponTarget, ModelHeight, NextCommand,
+        PendingDamageList, PendingSkillEffectList, PendingSkillTargetList,
     },
     events::{HitEvent, SpawnEffectData, SpawnEffectEvent},
     resources::{ClientEntityList, DamageDigitsSpawner, GameData},
@@ -28,7 +30,7 @@ pub struct HitAttackerQuery<'w> {
 #[world_query(mutable)]
 pub struct HitDefenderQuery<'w> {
     entity: Entity,
-    client_entity: &'w ClientEntity,
+    client_entity: Option<&'w ClientEntity>,
     pending_damage_list: &'w mut PendingDamageList,
     pending_skill_effect_list: &'w mut PendingSkillEffectList,
     ability_values: &'w AbilityValues,
@@ -48,7 +50,7 @@ fn apply_damage(
     damage_digits_spawner: &DamageDigitsSpawner,
     client_entity_list: &mut ClientEntityList,
 ) {
-    if defender.health_points.hp < damage.amount as i32 {
+    if is_killed || defender.health_points.hp < damage.amount as i32 {
         defender.health_points.hp = 0;
     } else {
         defender.health_points.hp -= damage.amount as i32;
@@ -67,21 +69,27 @@ fn apply_damage(
     );
 
     if is_killed {
-        commands
-            .entity(defender.entity)
-            .insert(Dead)
-            .insert(NextCommand::with_die());
+        let mut entity = commands.entity(defender.entity);
+        entity
+            .insert((Dead, NextCommand::with_die()))
+            .remove::<DetachedWeaponTarget>();
 
-        if defender.client_entity.entity_type != ClientEntityType::Character {
-            commands.entity(defender.entity).remove::<ClientEntity>();
-            client_entity_list.remove(defender.client_entity.id);
+        if let Some(client) = defender
+            .client_entity
+            .filter(|client| client.entity_type != ClientEntityType::Character)
+        {
+            entity.remove::<ClientEntity>();
+            client_entity_list.remove(client.id);
         }
     }
 }
 
 pub fn hit_event_system(
     mut commands: Commands,
-    mut query_defender: Query<HitDefenderQuery>,
+    mut query_defender: Query<
+        HitDefenderQuery,
+        Or<(With<ClientEntity>, With<DetachedWeaponTarget>)>,
+    >,
     mut hit_events: EventReader<HitEvent>,
     mut spawn_effect_events: EventWriter<SpawnEffectEvent>,
     mut client_entity_list: ResMut<ClientEntityList>,

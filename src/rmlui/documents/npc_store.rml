@@ -1,0 +1,158 @@
+<rml>
+<head>
+  <title>NPC Store</title>
+  <link type="text/rcss" href="npc_store.rcss" />
+</head>
+<body id="npc-store-root" class="progression-root">
+  <div id="npc-store-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="npc-store-titlebar" class="progression-titlebar"><span id="npc-store-title">NPC Store</span></div>
+    <button id="npc-store-close" class="progression-button progression-close" aria-label="Close NPC store">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="npc-store-scroll" class="progression-scroll">
+      <div id="npc-store-catalogue-hint" class="npc-store-hint">Double-click or drag an item to add it.</div>
+      <div id="npc-store-union-balance" class="npc-store-total progression-hidden"/>
+      <div id="npc-store-union-notice" class="npc-store-notice progression-hidden"/>
+      <div id="npc-store-tabs" class="progression-tabs npc-store-flow">
+        <button id="npc-store-tab-0" class="progression-button progression-tab active"><span id="npc-store-tab-0-label">Tab 1</span></button>
+        <button id="npc-store-tab-1" class="progression-button progression-tab progression-hidden"><span id="npc-store-tab-1-label">Tab 2</span></button>
+        <button id="npc-store-tab-2" class="progression-button progression-tab progression-hidden"><span id="npc-store-tab-2-label">Tab 3</span></button>
+        <button id="npc-store-tab-3" class="progression-button progression-tab progression-hidden"><span id="npc-store-tab-3-label">Tab 4</span></button>
+      </div>
+      <div id="npc-store-stock-pane-0" class="progression-well progression-scroll npc-store-stock-pane"><div id="npc-store-stock-grid-0" class="npc-store-stock-grid"/></div>
+      <div id="npc-store-stock-pane-1" class="progression-well progression-scroll npc-store-stock-pane progression-hidden"><div id="npc-store-stock-grid-1" class="npc-store-stock-grid"/></div>
+      <div id="npc-store-stock-pane-2" class="progression-well progression-scroll npc-store-stock-pane progression-hidden"><div id="npc-store-stock-grid-2" class="npc-store-stock-grid"/></div>
+      <div id="npc-store-stock-pane-3" class="progression-well progression-scroll npc-store-stock-pane progression-hidden"><div id="npc-store-stock-grid-3" class="npc-store-stock-grid"/></div>
+
+      <div class="npc-store-section">
+        <div class="npc-store-section-head npc-store-flow">
+          <div class="npc-store-section-title">Buy cart</div><div id="npc-store-buy-total" class="npc-store-total">Buy total: 0 Zuly</div>
+        </div>
+        <div class="npc-store-hint">Drag an item from the store here to buy it.</div>
+        <div id="npc-store-buy-grid" class="npc-store-cart-grid">
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-1" class="progression-slot"><div id="npc-store-buy-slot-1-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-1-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-1-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-2" class="progression-slot"><div id="npc-store-buy-slot-2-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-2-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-2-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-3" class="progression-slot"><div id="npc-store-buy-slot-3-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-3-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-3-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-4" class="progression-slot"><div id="npc-store-buy-slot-4-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-4-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-4-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-5" class="progression-slot"><div id="npc-store-buy-slot-5-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-5-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-5-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-6" class="progression-slot"><div id="npc-store-buy-slot-6-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-6-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-6-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-7" class="progression-slot"><div id="npc-store-buy-slot-7-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-7-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-7-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-8" class="progression-slot"><div id="npc-store-buy-slot-8-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-8-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-8-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-9" class="progression-slot"><div id="npc-store-buy-slot-9-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-9-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-9-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-10" class="progression-slot"><div id="npc-store-buy-slot-10-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-10-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-10-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-11" class="progression-slot"><div id="npc-store-buy-slot-11-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-11-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-11-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-buy-slot-12" class="progression-slot"><div id="npc-store-buy-slot-12-art" class="progression-art"/></div>
+            <div id="npc-store-buy-slot-12-qty" class="npc-store-qty progression-hidden"><span id="npc-store-buy-slot-12-qty-label"/></div>
+          </div>
+        </div>
+        <div id="npc-store-buy-notice" class="npc-store-notice progression-hidden"/>
+        <div class="npc-store-actions npc-store-flow">
+          <div id="npc-store-buy-summary" class="npc-store-hint">Cart is empty</div>
+          <button id="npc-store-buy" class="progression-button disabled"><span>Buy</span></button>
+          <button id="npc-store-clear-buy" class="progression-button disabled"><span>Clear</span></button>
+          <button id="npc-store-close-store" class="progression-button"><span>Close</span></button>
+        </div>
+      </div>
+
+      <div class="npc-store-section">
+        <div class="npc-store-section-head npc-store-flow">
+          <div class="npc-store-section-title">Sell cart</div><div id="npc-store-sell-total" class="npc-store-total">Sell total: 0 Zuly</div>
+        </div>
+        <div class="npc-store-hint">Drag an item from your inventory here to sell it. Ctrl+click to add or Alt+click to sell now.</div>
+        <div id="npc-store-sell-notice" class="npc-store-notice progression-hidden"/>
+        <div id="npc-store-sell-grid" class="npc-store-cart-grid">
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-1" class="progression-slot"><div id="npc-store-sell-slot-1-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-1-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-1-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-2" class="progression-slot"><div id="npc-store-sell-slot-2-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-2-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-2-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-3" class="progression-slot"><div id="npc-store-sell-slot-3-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-3-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-3-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-4" class="progression-slot"><div id="npc-store-sell-slot-4-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-4-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-4-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-5" class="progression-slot"><div id="npc-store-sell-slot-5-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-5-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-5-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-6" class="progression-slot"><div id="npc-store-sell-slot-6-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-6-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-6-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-7" class="progression-slot"><div id="npc-store-sell-slot-7-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-7-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-7-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-8" class="progression-slot"><div id="npc-store-sell-slot-8-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-8-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-8-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-9" class="progression-slot"><div id="npc-store-sell-slot-9-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-9-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-9-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-10" class="progression-slot"><div id="npc-store-sell-slot-10-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-10-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-10-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-11" class="progression-slot"><div id="npc-store-sell-slot-11-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-11-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-11-qty-label"/></div>
+          </div>
+          <div class="npc-store-cart-cell">
+            <div id="npc-store-sell-slot-12" class="progression-slot"><div id="npc-store-sell-slot-12-art" class="progression-art"/></div>
+            <div id="npc-store-sell-slot-12-qty" class="npc-store-qty progression-hidden"><span id="npc-store-sell-slot-12-qty-label"/></div>
+          </div>
+        </div>
+        <div class="npc-store-actions npc-store-flow">
+          <div id="npc-store-wallet" class="npc-store-total">Your zulies: 0</div>
+          <button id="npc-store-sell" class="progression-button disabled"><span>Sell</span></button>
+          <button id="npc-store-clear-sell" class="progression-button disabled"><span>Clear</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

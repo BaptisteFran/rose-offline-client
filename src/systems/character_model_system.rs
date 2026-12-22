@@ -1,38 +1,70 @@
+use std::collections::HashSet;
+
 use bevy::{
-    hierarchy::DespawnRecursiveExt,
-    prelude::{AssetServer, Assets, Changed, Commands, Entity, Or, Query, Res, ResMut},
+    prelude::{
+        AssetServer, Assets, BuildChildren, Commands, Component, DespawnRecursiveExt,
+        DetectChanges, Entity, Query, Ref, RemovedComponents, Res, ResMut, SpatialBundle,
+        Visibility, World,
+    },
     render::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
 };
 
-use rose_game_common::components::{CharacterInfo, Equipment};
+use rose_game_common::components::{CharacterInfo, Costume, Equipment};
 
+use super::vehicle_model_system::TransportVisual;
 use crate::{
+    animation::SkeletalAnimation,
     components::{
-        CharacterBlinkTimer, CharacterModel, DummyBoneOffset, ModelHeight, PersonalStore,
-        RemoveColliderCommand,
+        CharacterBlinkTimer, CharacterModel, CharacterModelPart, DummyBoneOffset, ModelHeight,
+        PersonalStore, RemoveColliderCommand, Vehicle,
     },
     model_loader::ModelLoader,
     render::{EffectMeshMaterial, ObjectMaterial, ParticleMaterial},
 };
 
+// Move the entire visual subtree to a seat, including rigid or root-attached
+// parts. The network entity and its transform never leave the scene root.
+#[derive(Component)]
+pub struct CharacterVisualRoot(pub(super) Entity);
+
+pub(super) fn set_pat_parts_hidden(commands: &mut Commands, model: &CharacterModel, hidden: bool) {
+    let parts: Vec<_> = [
+        CharacterModelPart::Weapon,
+        CharacterModelPart::SubWeapon,
+        CharacterModelPart::Back,
+    ]
+    .into_iter()
+    .flat_map(|part| model.model_parts[part].1.iter().copied())
+    .collect();
+    commands.add(move |world: &mut World| {
+        for part in parts {
+            if let Some(mut visibility) = world.get_mut::<Visibility>(part) {
+                *visibility = if hidden {
+                    Visibility::Hidden
+                } else {
+                    Visibility::Inherited
+                };
+            }
+        }
+    });
+}
+
 pub fn character_model_update_system(
     mut commands: Commands,
-    mut query: Query<
-        (
-            Entity,
-            &CharacterInfo,
-            &Equipment,
-            Option<&mut CharacterModel>,
-            Option<&mut DummyBoneOffset>,
-            Option<&mut SkinnedMesh>,
-            Option<&PersonalStore>,
-        ),
-        Or<(
-            Changed<CharacterInfo>,
-            Changed<Equipment>,
-            Changed<PersonalStore>,
-        )>,
-    >,
+    mut query: Query<(
+        Entity,
+        Ref<CharacterInfo>,
+        Ref<Equipment>,
+        Option<Ref<Costume>>,
+        Option<&mut CharacterModel>,
+        Option<&CharacterVisualRoot>,
+        Option<Ref<PersonalStore>>,
+        Option<&Vehicle>,
+        Option<&TransportVisual>,
+    )>,
+    rigs: Query<(&SkinnedMesh, &DummyBoneOffset)>,
+    mut removed_costumes: RemovedComponents<Costume>,
+    mut removed_stores: RemovedComponents<PersonalStore>,
     asset_server: Res<AssetServer>,
     model_loader: Res<ModelLoader>,
     mut object_materials: ResMut<Assets<ObjectMaterial>>,
@@ -40,104 +72,92 @@ pub fn character_model_update_system(
     mut effect_mesh_materials: ResMut<Assets<EffectMeshMaterial>>,
     mut skinned_mesh_inverse_bindposes_assets: ResMut<Assets<SkinnedMeshInverseBindposes>>,
 ) {
-    for (
-        entity,
-        character_info,
-        equipment,
-        mut current_character_model,
-        current_dummy_bone_offset,
-        mut current_skinned_mesh,
-        personal_store,
-    ) in query.iter_mut()
+    let cleared_costumes: HashSet<_> = removed_costumes.iter().collect();
+    let closed_stores: HashSet<_> = removed_stores.iter().collect();
+    for (entity, info, equipment, costume, current_model, visual, store, vehicle, transport) in
+        &mut query
     {
-        if let Some(current_character_model) = current_character_model.as_mut() {
-            if character_info.gender == current_character_model.gender {
-                // Update existing model
-                model_loader.update_character_equipment(
-                    &mut commands,
-                    &asset_server,
-                    &mut object_materials,
-                    &mut particle_materials,
-                    &mut effect_mesh_materials,
-                    entity,
-                    character_info,
-                    equipment,
-                    &mut *current_character_model,
-                    &current_dummy_bone_offset.unwrap(),
-                    &current_skinned_mesh.unwrap(),
-                );
-                commands
-                    .entity(entity)
-                    .remove_and_despawn_collider()
-                    .remove::<ModelHeight>();
-                continue;
-            }
-
-            // Despawn model parts
-            for (_, (_, model_parts)) in current_character_model.model_parts.iter_mut() {
-                for part_entity in model_parts.drain(..) {
-                    commands.entity(part_entity).despawn_recursive();
-                }
-            }
-
-            // Despawn model skeleton
-            if let Some(current_skinned_mesh) = current_skinned_mesh.as_mut() {
-                for bone_entity in current_skinned_mesh.joints.drain(..) {
-                    commands.entity(bone_entity).despawn_recursive();
-                }
-            }
-
-            // Remove the old model collider
-            commands.entity(entity).remove_and_despawn_collider();
-
-            if personal_store.is_some() {
-                commands
-                    .entity(entity)
-                    .remove::<CharacterBlinkTimer>()
-                    .remove::<CharacterModel>()
-                    .remove::<SkinnedMesh>()
-                    .remove::<DummyBoneOffset>();
-            }
-        }
-
-        if personal_store.is_some() {
+        if !info.is_changed()
+            && !equipment.is_changed()
+            && !costume.as_ref().is_some_and(|costume| costume.is_changed())
+            && !store.as_ref().is_some_and(|store| store.is_changed())
+            && !cleared_costumes.contains(&entity)
+            && !closed_stores.contains(&entity)
+        {
             continue;
         }
 
-        let (character_model, skinned_mesh, dummy_bone_offset) = model_loader
-            .spawn_character_model(
-                &mut commands,
-                &asset_server,
-                &mut object_materials,
-                &mut particle_materials,
-                &mut effect_mesh_materials,
-                &mut skinned_mesh_inverse_bindposes_assets,
-                entity,
-                character_info,
-                equipment,
-            );
-
-        let mut entity_commands = commands.entity(entity);
-        entity_commands
-            .insert(CharacterBlinkTimer::new())
-            .remove_and_despawn_collider();
-
-        if let Some(mut current_character_model) = current_character_model {
-            *current_character_model = character_model;
-        } else {
-            entity_commands.insert(character_model);
+        let rig_entity = vehicle.map_or(entity, |vehicle| vehicle.driver_model_entity);
+        let pat_visible = transport.is_some_and(TransportVisual::is_pat_visible);
+        if let (Some(mut model), Some(visual)) = (current_model, visual) {
+            if info.gender == model.gender {
+                if let Ok((skin, dummy_offset)) = rigs.get(rig_entity) {
+                    model_loader.update_character_equipment(
+                        &mut commands,
+                        &asset_server,
+                        &mut object_materials,
+                        &mut particle_materials,
+                        &mut effect_mesh_materials,
+                        visual.0,
+                        &info,
+                        &equipment,
+                        costume.as_deref(),
+                        &mut model,
+                        dummy_offset,
+                        skin,
+                    );
+                    if pat_visible {
+                        set_pat_parts_hidden(&mut commands, &model, true);
+                    }
+                    if vehicle.is_none() {
+                        commands
+                            .entity(entity)
+                            .remove_and_despawn_collider()
+                            .remove::<ModelHeight>();
+                    }
+                    continue;
+                }
+            }
         }
 
-        if let Some(mut current_skinned_mesh) = current_skinned_mesh {
-            *current_skinned_mesh = skinned_mesh;
-        } else {
-            entity_commands.insert(skinned_mesh);
+        if store.is_some() {
+            continue;
         }
 
-        if let Some(mut current_dummy_bone_offset) = current_dummy_bone_offset {
-            *current_dummy_bone_offset = dummy_bone_offset;
+        commands
+            .entity(entity)
+            .remove_and_despawn_collider()
+            .remove::<ModelHeight>();
+        let visual_root = if let Some(visual) = visual {
+            commands.entity(visual.0).despawn_descendants();
+            commands.entity(rig_entity).remove::<SkeletalAnimation>();
+            visual.0
         } else {
-            entity_commands.insert(dummy_bone_offset);
+            let root = commands.spawn(SpatialBundle::default()).id();
+            commands
+                .entity(entity)
+                .add_child(root)
+                .insert(CharacterVisualRoot(root));
+            root
+        };
+        let (model, skin, dummy_offset) = model_loader.spawn_character_model(
+            &mut commands,
+            &asset_server,
+            &mut object_materials,
+            &mut particle_materials,
+            &mut effect_mesh_materials,
+            &mut skinned_mesh_inverse_bindposes_assets,
+            visual_root,
+            &info,
+            &equipment,
+            costume.as_deref(),
+        );
+        if pat_visible {
+            set_pat_parts_hidden(&mut commands, &model, true);
         }
+        commands
+            .entity(entity)
+            .insert((model, CharacterBlinkTimer::new()));
+        commands.entity(rig_entity).insert((skin, dummy_offset));
     }
 }

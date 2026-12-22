@@ -1,0 +1,53 @@
+<rml>
+<head>
+  <title>RoseBrowser Skills</title>
+  <link type="text/rcss" href="skills.rcss" />
+</head>
+<body id="skills-root" class="progression-root">
+  <div id="skills-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="skills-titlebar" class="progression-titlebar">Skills</div>
+    <div id="skills-close" class="progression-button progression-close">
+      <div class="progression-close-face"/><div class="progression-button-label">X</div>
+    </div>
+    <div id="skills-points" class="progression-points"/>
+    <div class="skills-layout">
+      <div class="skills-categories">
+        <div id="skills-tab-basic" class="progression-button skills-category active"><div class="progression-button-label">Basic</div></div>
+        <div id="skills-tab-job" class="progression-button skills-category"><div class="progression-button-label">Job</div></div>
+        <div id="skills-tab-unique" class="progression-button skills-category"><div class="progression-button-label">Unique</div></div>
+        <div id="skills-tree" class="progression-button skills-category"><div class="progression-button-label">Skill Tree</div></div>
+      </div>
+      <div class="skills-main">
+        <div class="progression-tabs">
+          <div id="skills-tab-active" class="progression-button progression-tab progression-hidden"><div class="progression-button-label">Actives</div></div>
+          <div id="skills-tab-passive" class="progression-button progression-tab progression-hidden"><div class="progression-button-label">Passives</div></div>
+          <div id="skills-tab-label" class="progression-tab skills-tab-caption">Basic</div>
+        </div>
+        <div class="progression-well skills-well">
+          <div id="skills-scroll" class="progression-viewports">
+            <div id="skills-page-0" class="progression-scroll skills-page"><div id="skills-grid-0" class="skills-grid"/></div>
+            <div id="skills-page-1" class="progression-scroll skills-page progression-hidden"><div id="skills-grid-1" class="skills-grid"/></div>
+            <div id="skills-page-2" class="progression-scroll skills-page progression-hidden"><div id="skills-grid-2" class="skills-grid"/></div>
+            <div id="skills-page-3" class="progression-scroll skills-page progression-hidden"><div id="skills-grid-3" class="skills-grid"/></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="skills-detail">
+      <div class="skills-detail-row">
+        <div class="skills-selection">
+          <div class="skills-selection-heading">
+            <div id="skills-selected-name">Select a skill</div>
+            <div id="skills-selected-status"/>
+          </div>
+          <div id="skills-selected-costs"/>
+        </div>
+        <div id="skills-use" class="progression-button disabled"><div class="progression-button-label">Use</div></div>
+      </div>
+      <div class="skills-hint">Double-click to use · Drag an icon to the hotbar for a shortcut</div>
+    </div>
+  </div>
+</body>
+</rml>

@@ -1,5 +1,5 @@
 use bevy::{
-    asset::{load_internal_asset, Handle},
+    asset::Handle,
     ecs::{
         query::ROQueryItem,
         system::{lifetimeless::SRes, SystemParamItem},
@@ -26,6 +26,8 @@ use bevy::{
 
 use crate::resources::{ZoneTime, ZoneTimeState};
 
+use super::shader_assets::register_shader;
+
 pub const SKY_MATERIAL_SHADER_HANDLE: HandleUntyped =
     HandleUntyped::weak_from_u64(Shader::TYPE_UUID, 0xadc5cbbc7a53fe);
 
@@ -36,12 +38,7 @@ pub struct SkyMaterialPlugin {
 
 impl Plugin for SkyMaterialPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            SKY_MATERIAL_SHADER_HANDLE,
-            "shaders/sky_material.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, SKY_MATERIAL_SHADER_HANDLE);
 
         app.add_plugins((
             ExtractResourcePlugin::<ZoneTime>::default(),

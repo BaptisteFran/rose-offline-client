@@ -1,0 +1,57 @@
+#import bevy_core_pipeline::fullscreen_vertex_shader FullscreenVertexOutput
+
+@group(0) @binding(0) var linear_sampler: sampler;
+@group(0) @binding(1) var source: texture_2d<f32>;
+@group(0) @binding(2) var mip1: texture_2d<f32>;
+@group(0) @binding(3) var mip2: texture_2d<f32>;
+@group(0) @binding(4) var mip3: texture_2d<f32>;
+@group(0) @binding(5) var mip4: texture_2d<f32>;
+
+struct BloomPreset {
+    strength: f32,
+    radius: f32,
+    threshold: f32,
+};
+var<push_constant> bloom: BloomPreset;
+
+@fragment
+fn bloom_extract(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let color = textureSampleLevel(source, linear_sampler, in.uv, 0.0).rgb;
+    let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let knee = bloom.threshold * 0.5;
+    let contribution = smoothstep(bloom.threshold, bloom.threshold + knee, luma);
+    return vec4<f32>(color * contribution, 1.0);
+}
+
+// The offsets are measured in destination texels, including when the horizontal
+// blur also downsamples. Five linear samples give the web shader's 9-tap kernel.
+fn gaussian(uv: vec2<f32>, texel_step: vec2<f32>) -> vec4<f32> {
+    let d1 = texel_step * (bloom.radius * 1.3846153846);
+    let d2 = texel_step * (bloom.radius * 3.2307692308);
+    let color = textureSampleLevel(source, linear_sampler, uv, 0.0).rgb * 0.2270270270
+        + (textureSampleLevel(source, linear_sampler, uv + d1, 0.0).rgb
+            + textureSampleLevel(source, linear_sampler, uv - d1, 0.0).rgb) * 0.3162162162
+        + (textureSampleLevel(source, linear_sampler, uv + d2, 0.0).rgb
+            + textureSampleLevel(source, linear_sampler, uv - d2, 0.0).rgb) * 0.0702702703;
+    return vec4<f32>(color, 1.0);
+}
+
+@fragment
+fn bloom_horizontal(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    return gaussian(in.uv, vec2<f32>(dpdx(in.uv.x), 0.0));
+}
+
+@fragment
+fn bloom_vertical(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    return gaussian(in.uv, vec2<f32>(0.0, dpdy(in.uv.y)));
+}
+
+@fragment
+fn bloom_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let color = textureSampleLevel(source, linear_sampler, in.uv, 0.0).rgb * 0.3125
+        + textureSampleLevel(mip1, linear_sampler, in.uv, 0.0).rgb * 0.25
+        + textureSampleLevel(mip2, linear_sampler, in.uv, 0.0).rgb * 0.1875
+        + textureSampleLevel(mip3, linear_sampler, in.uv, 0.0).rgb * 0.15
+        + textureSampleLevel(mip4, linear_sampler, in.uv, 0.0).rgb * 0.125;
+    return vec4<f32>(color * bloom.strength, 1.0);
+}

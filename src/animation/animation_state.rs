@@ -214,6 +214,23 @@ impl AnimationState {
         self.completed
     }
 
+    pub(crate) fn has_remaining_frame_event(
+        &self,
+        zmo_asset: &ZmoAsset,
+        matches: impl FnMut(u16) -> bool,
+    ) -> bool {
+        let first = self
+            .last_absolute_event_frame
+            .saturating_sub(self.current_loop_count * zmo_asset.num_frames);
+        zmo_asset
+            .frame_events
+            .iter()
+            .copied()
+            .take(zmo_asset.num_frames)
+            .skip(first)
+            .any(matches)
+    }
+
     pub fn iter_animation_events(
         &mut self,
         zmo_asset: &ZmoAsset,

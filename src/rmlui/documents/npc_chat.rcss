@@ -1,0 +1,57 @@
+#npc-chat-titlebar { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#npc-chat-title, #npc-chat-message span, .npc-chat-reply > span { pointer-events: none; }
+
+/* The host caps the window. Only the conversation contents shrink and scroll. */
+#npc-chat-scroll { flex: 0 1 auto; padding: 0 2px 2px; }
+#npc-chat-message {
+  box-sizing: border-box;
+  min-height: 80px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 1px #dfce9b47;
+  border-radius: 4px;
+  background-color: #052327a6;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.npc-chat-reply {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 4px;
+  padding: 11px 12px;
+  border: 1px #dfce9b40;
+  border-radius: 4px;
+  background-color: #1f58577a;
+  line-height: 19px;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-index: auto;
+  cursor: pointer;
+}
+.npc-chat-reply:hover, .npc-chat-reply:focus, .npc-chat-reply:active {
+  background-color: #35776da6;
+  border-color: #dfce9b94;
+  color: #fff6df;
+}
+#npc-chat-end { margin-bottom: 0; }
+
+.rose-classic #npc-chat-message { border-color: #777; background-color: #28282866; }
+.rose-classic .npc-chat-reply {
+  min-height: 24px;
+  margin-bottom: 2px;
+  padding: 3px 5px;
+  border-color: transparent;
+  background-color: transparent;
+  line-height: 16px;
+}
+.rose-classic .npc-chat-reply:hover,
+.rose-classic .npc-chat-reply:focus,
+.rose-classic .npc-chat-reply:active {
+  background-color: #282828a6;
+  color: yellow;
+}

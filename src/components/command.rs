@@ -18,6 +18,7 @@ pub struct CommandMove {
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 pub struct CommandAttack {
     pub target: Entity,
+    pub final_swing: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
@@ -81,7 +82,10 @@ impl Command {
     }
 
     pub fn with_attack(target: Entity) -> Self {
-        Self::Attack(CommandAttack { target })
+        Self::Attack(CommandAttack {
+            target,
+            final_swing: false,
+        })
     }
 
     pub fn with_cast_skill(
@@ -143,7 +147,7 @@ impl Command {
     pub fn get_target(&self) -> Option<Entity> {
         match self {
             Command::Move(CommandMove { target, .. }) => *target,
-            Command::Attack(CommandAttack { target }) => Some(*target),
+            Command::Attack(attack) => Some(attack.target),
             Command::PickupItem(target) => Some(*target),
             Command::CastSkill(CommandCastSkill {
                 skill_target: Some(CommandCastSkillTarget::Entity(skill_target_entity)),
@@ -226,7 +230,7 @@ impl NextCommand {
     }
 
     pub fn with_attack(target: Entity) -> Self {
-        Self(Some(Command::Attack(CommandAttack { target })))
+        Self(Some(Command::with_attack(target)))
     }
 
     pub fn with_cast_skill(

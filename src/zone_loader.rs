@@ -1,19 +1,20 @@
 use std::{
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::Arc,
 };
 
-use anyhow::Result;
+use anyhow::{ensure, Context, Result};
 use arrayvec::ArrayVec;
 use bevy::{
     asset::{AssetLoader, BoxedFuture, LoadContext, LoadState, LoadedAsset},
     ecs::system::SystemParam,
     hierarchy::{BuildChildren, DespawnRecursiveExt},
     math::{Quat, Vec2, Vec3},
-    pbr::{NotShadowCaster, NotShadowReceiver},
+    pbr::{NotShadowCaster, NotShadowReceiver, StandardMaterial},
     prelude::{
         AssetServer, Assets, Commands, ComputedVisibility, Entity, EventReader, EventWriter,
-        GlobalTransform, Handle, HandleUntyped, Image, Local, Mesh, Res, ResMut, Transform,
+        GlobalTransform, Handle, HandleUntyped, Image, Local, Mesh, Name, Res, ResMut, Transform,
         Visibility,
     },
     reflect::{TypePath, TypeUuid},
@@ -26,19 +27,20 @@ use bevy::{
 use bevy_rapier3d::prelude::{
     AsyncCollider, Collider, CollisionGroups, ComputedColliderShape, RigidBody,
 };
-use log::warn;
-use thiserror::Error;
+use log::{error, warn};
 
-use rose_data::{NpcId, SkyboxData, WarpGateId, ZoneId, ZoneList};
+use rose_data::{DungeonLayout, NpcId, SkyboxData, WarpGateId, ZoneId, ZoneList, ZoneListEntry};
 use rose_file_readers::{
     HimFile, IfoEffectObject, IfoFile, IfoObject, IfoSoundObject, LitFile, LitObject, RoseFile,
     RoseFileReader, StbFile, TilFile, ZonFile, ZonTileRotation, ZscCollisionFlags, ZscEffectType,
     ZscFile,
 };
+use rose_game_common::messages::{dungeon::DungeonServerMessage, server::ServerMessage};
 
 use crate::{
     animation::{MeshAnimation, TransformAnimation, ZmoTextureAssetLoader},
     audio::{SoundRadius, SpatialSound},
+    client_catalogs::packaged_dungeon_maps,
     components::{
         ColliderParent, EventObject, NightTimeEffect, WarpObject, Zone, ZoneObject,
         ZoneObjectAnimatedObject, ZoneObjectId, ZoneObjectPart, ZoneObjectTerrain,
@@ -48,21 +50,24 @@ use crate::{
         COLLISION_GROUP_ZONE_WARP_OBJECT, COLLISION_GROUP_ZONE_WATER,
     },
     effect_loader::{decode_blend_factor, decode_blend_op, spawn_effect},
-    events::{LoadZoneEvent, ZoneEvent},
+    events::{LoadZoneEvent, MessageBoxEvent, ZoneEvent},
     render::{
         EffectMeshAnimationRenderState, EffectMeshMaterial, ObjectMaterial, ParticleMaterial,
         SkyMaterial, TerrainMaterial, WaterMaterial, MESH_ATTRIBUTE_UV_1,
         TERRAIN_MATERIAL_MAX_TEXTURES, TERRAIN_MESH_ATTRIBUTE_TILE_INFO,
     },
     resources::{CurrentZone, DebugInspector, GameData, SpecularTexture},
+    rosebrowser_features::RoseBrowserEvent,
     VfsResource,
 };
 
-#[derive(Error, Debug)]
-pub enum ZoneLoadError {
-    #[error("Invalid Zone Id")]
-    InvalidZoneId,
-}
+#[path = "rosebrowser_features/dungeon_maps.rs"]
+pub(crate) mod dungeon_maps;
+
+pub use dungeon_maps::ActiveDungeonLayout;
+use dungeon_maps::{
+    read_surface_texture, same_layout, DungeonGeometry, PackagedDungeonMap, MAP_TRANSLATION,
+};
 
 pub struct ZoneLoaderBlock {
     pub block_x: usize,
@@ -165,33 +170,65 @@ impl AssetLoader for ZoneLoader {
         load_context: &'a mut LoadContext,
     ) -> BoxedFuture<'a, Result<()>> {
         Box::pin(async move {
-            load_zone(self, ZoneId::new(bytes[0] as u16).unwrap(), load_context).await
+            let path = load_context.path();
+            let (entry, zon) = if path.extension().is_some_and(|ext| ext == "zone_loader") {
+                let [id] = *bytes else {
+                    anyhow::bail!("invalid synthetic zone asset {}", path.display());
+                };
+                let entry = ZoneId::new(u16::from(id))
+                    .and_then(|id| self.zone_list.get_zone(id))
+                    .filter(|entry| is_static_zone(entry))
+                    .with_context(|| format!("no static export for zone {id}"))?;
+                let bytes = load_context
+                    .read_asset_bytes(entry.zon_file_path.path())
+                    .await?;
+                let zon = RoseFile::read(RoseFileReader::from(&bytes), &Default::default())?;
+                (entry, zon)
+            } else {
+                let entry = unique_zon_entry(&self.zone_list, path)?;
+                let zon = RoseFile::read(RoseFileReader::from(bytes), &Default::default())?;
+                (entry, zon)
+            };
+            load_zone(entry, zon, load_context)
+                .await
+                .with_context(|| format!("loading static zone {}", entry.id.get()))
         })
     }
 
     fn extensions(&self) -> &[&str] {
-        &["zone_loader"]
+        &["zone_loader", "zon"]
     }
 }
 
-async fn load_zone<'a, 'b>(
-    zone_loader: &'a ZoneLoader,
-    zone_id: ZoneId,
-    load_context: &'a mut LoadContext<'b>,
-) -> Result<(), anyhow::Error> {
-    let zone_list_entry = zone_loader
-        .zone_list
-        .get_zone(zone_id)
-        .ok_or(ZoneLoadError::InvalidZoneId)?;
+fn is_static_zone(entry: &ZoneListEntry) -> bool {
+    entry
+        .zon_file_path
+        .path()
+        .extension()
+        .is_some_and(|ext| ext == "ZON")
+}
 
-    let zon: ZonFile = RoseFile::read(
-        RoseFileReader::from(
-            &load_context
-                .read_asset_bytes(zone_list_entry.zon_file_path.path())
-                .await?,
-        ),
-        &Default::default(),
-    )?;
+fn unique_zon_entry<'a>(zones: &'a ZoneList, path: &Path) -> Result<&'a ZoneListEntry> {
+    let mut entries = zones
+        .iter()
+        .filter(|entry| entry.zon_file_path.path() == path);
+    let entry = entries
+        .next()
+        .with_context(|| format!("no zone lists {}", path.display()))?;
+    ensure!(
+        entries.next().is_none(),
+        "ambiguous static map {}: multiple zone IDs",
+        path.display()
+    );
+    Ok(entry)
+}
+
+async fn load_zone<'a, 'b>(
+    zone_list_entry: &'a ZoneListEntry,
+    zon: ZonFile,
+    load_context: &'a mut LoadContext<'b>,
+) -> Result<()> {
+    let zone_id = zone_list_entry.id;
     let zsc_cnst: ZscFile = RoseFile::read(
         RoseFileReader::from(
             &load_context
@@ -263,6 +300,16 @@ async fn load_zone<'a, 'b>(
         blocks[index] = Some(block);
     }
 
+    ensure!(
+        !zon.tiles.is_empty() && zon.grid_per_patch > 0.0 && zon.grid_size > 0.0,
+        "invalid ZON terrain metadata in {}",
+        zone_list_entry.zon_file_path.path().display()
+    );
+    ensure!(
+        blocks.iter().any(Option::is_some),
+        "no HIM terrain blocks in {}",
+        zone_path.display()
+    );
     load_context.set_default_asset(LoadedAsset::new(ZoneLoaderAsset {
         zone_path: zone_path.into(),
         zone_id,
@@ -357,176 +404,791 @@ pub struct SpawnZoneParams<'w, 's> {
     pub particle_materials: ResMut<'w, Assets<ParticleMaterial>>,
     pub object_materials: ResMut<'w, Assets<ObjectMaterial>>,
     pub water_materials: ResMut<'w, Assets<WaterMaterial>>,
+    pub images: ResMut<'w, Assets<Image>>,
+    pub standard_materials: ResMut<'w, Assets<StandardMaterial>>,
 }
 
-pub struct CachedZone {
-    pub data_handle: Handle<ZoneLoaderAsset>,
-    pub spawned_entity: Option<Entity>,
+#[derive(Default)]
+struct ZoneRenderAssets {
+    // Materials and the skybox mesh do not gate collider initialization.
+    render_only: Vec<HandleUntyped>,
+    object_meshes: HashSet<Handle<Mesh>>,
 }
 
-pub enum LoadingZoneState {
-    Loading,
-    Spawned,
+impl ZoneRenderAssets {
+    fn clear(&mut self) {
+        self.render_only.clear();
+        self.object_meshes.clear();
+    }
 }
 
-pub struct LoadingZone {
-    pub state: LoadingZoneState,
-    pub handle: Handle<ZoneLoaderAsset>,
-    pub despawn_other_zones: bool,
-    pub zone_assets: Vec<HandleUntyped>,
-    pub ready_frames: usize,
+struct SpawnedZone {
+    entity: Entity,
+    handle: Handle<ZoneLoaderAsset>,
+    generated: bool,
+    render_assets: ZoneRenderAssets,
+}
+
+impl SpawnedZone {
+    fn retire(&mut self, commands: &mut Commands, retiring_assets: &mut ZoneRenderAssets) {
+        retiring_assets
+            .render_only
+            .append(&mut self.render_assets.render_only);
+        retiring_assets
+            .object_meshes
+            .extend(self.render_assets.object_meshes.drain());
+        commands.entity(self.entity).despawn_recursive();
+    }
+}
+
+enum ZoneLoadState {
+    Reading(Handle<ZoneLoaderAsset>),
+    Initializing {
+        zone: SpawnedZone,
+        physics_frames: u8,
+    },
 }
 
 #[derive(Default)]
 pub struct ZoneLoaderCache {
-    pub cache: Vec<Option<CachedZone>>,
+    static_assets: HashMap<ZoneId, Handle<ZoneLoaderAsset>>,
+    spawned: HashMap<ZoneId, SpawnedZone>,
+    // Bevy can queue an unload before the next scene acquires shared meshes or images.
+    // Keep outgoing render handles, not the entities or colliders, until the handoff ends.
+    retiring_assets: ZoneRenderAssets,
+    pending: Option<(ZoneId, ZoneLoadState)>,
+    active: Option<ZoneId>,
 }
 
-pub fn zone_loader_system(
-    mut zone_loader_cache: Local<ZoneLoaderCache>,
-    mut loading_zones: Local<Vec<LoadingZone>>,
-    mut load_zone_events: EventReader<LoadZoneEvent>,
-    mut zone_events: EventWriter<ZoneEvent>,
-    mut spawn_zone_params: SpawnZoneParams,
-    zone_loader_assets: Res<Assets<ZoneLoaderAsset>>,
-    mut debug_inspector_state: ResMut<DebugInspector>,
+enum ZoneSource {
+    Static(PathBuf),
+    Packaged(&'static PackagedDungeonMap),
+}
+
+fn zone_source(zones: &ZoneList, id: ZoneId) -> Result<ZoneSource> {
+    if let Some(entry) = zones.get_zone(id).filter(|entry| is_static_zone(entry)) {
+        let path = if id.get() <= u16::from(u8::MAX) {
+            format!("{}.zone_loader", id.get()).into()
+        } else {
+            // VfsAssetIo encodes .zone_loader as one byte. Load the real ZON
+            // for extended IDs, never a truncated synthetic asset or an alias.
+            let path = entry.zon_file_path.path();
+            unique_zon_entry(zones, path)?;
+            path.to_owned()
+        };
+        return Ok(ZoneSource::Static(path));
+    }
+    if let Some(map) = packaged_dungeon_maps()?.get(&id.get()) {
+        return Ok(ZoneSource::Packaged(map));
+    }
+    anyhow::bail!("no static export or packaged layout; dynamic-only maps cannot be loaded before JoinZoneRequest");
+}
+
+fn report_zone_failure(
+    messages: &mut EventWriter<MessageBoxEvent>,
+    zone: ZoneId,
+    error: anyhow::Error,
 ) {
-    if zone_loader_cache.cache.is_empty() {
-        zone_loader_cache
-            .cache
-            .resize_with(spawn_zone_params.game_data.zone_list.len(), || None);
+    let message = format!("Map {}: {error:#}", zone.get());
+    error!("{message}");
+    messages.send(MessageBoxEvent::Show {
+        message,
+        modal: true,
+        ok: None,
+        cancel: None,
+    });
+}
+
+fn activate_zone(
+    cache: &mut ZoneLoaderCache,
+    commands: &mut Commands,
+    debug: &mut DebugInspector,
+    events: &mut EventWriter<ZoneEvent>,
+    id: ZoneId,
+    zone: SpawnedZone,
+) {
+    commands.insert_resource(CurrentZone {
+        id,
+        handle: zone.handle.clone(),
+    });
+    if let Ok(Some(map)) = packaged_dungeon_maps().map(|maps| maps.get(&id.get())) {
+        install_dungeon_layout(commands, map, &map.layout);
     }
+    debug.entity = Some(zone.entity);
+    cache.active = Some(id);
+    cache.spawned.insert(id, zone);
+    cache.retiring_assets.clear();
+    events.send(ZoneEvent::Loaded(id));
+}
 
-    for event in load_zone_events.iter() {
-        let zone_index = event.id.get() as usize;
+fn install_dungeon_layout(
+    commands: &mut Commands,
+    map: &PackagedDungeonMap,
+    layout: &DungeonLayout,
+) {
+    commands.insert_resource(ActiveDungeonLayout {
+        zone_id: map.zone_id,
+        dungeon_id: map.dungeon_id,
+        layout: layout.clone(),
+    });
+}
 
-        if zone_loader_cache.cache[zone_index].is_none() {
-            zone_loader_cache.cache[zone_index] = Some(CachedZone {
-                data_handle: spawn_zone_params
-                    .asset_server
-                    .load(format!("{}.zone_loader", zone_index)),
-                spawned_entity: None,
-            });
-        } else if let Some(zone_entity) = zone_loader_cache.cache[zone_index]
-            .as_ref()
-            .and_then(|cached_zone| cached_zone.spawned_entity)
-        {
-            // Zone is already spawned
-            zone_events.send(ZoneEvent::Loaded(event.id));
-            debug_inspector_state.entity = Some(zone_entity);
-            continue;
+#[allow(clippy::too_many_arguments)]
+pub fn zone_loader_system(
+    mut cache: Local<ZoneLoaderCache>,
+    mut load_zone_events: EventReader<LoadZoneEvent>,
+    mut rosebrowser_events: EventReader<RoseBrowserEvent>,
+    mut zone_events: EventWriter<ZoneEvent>,
+    mut messages: EventWriter<MessageBoxEvent>,
+    mut params: SpawnZoneParams,
+    mut zone_loader_assets: ResMut<Assets<ZoneLoaderAsset>>,
+    mut debug: ResMut<DebugInspector>,
+    active_layout: Option<Res<ActiveDungeonLayout>>,
+) {
+    let layout_message = rosebrowser_events
+        .iter()
+        .filter_map(|event| match &event.0 {
+            ServerMessage::Dungeon(
+                message @ (DungeonServerMessage::Layout { .. } | DungeonServerMessage::Left),
+            ) => Some(message),
+            _ => None,
+        })
+        .last();
+
+    // Only the latest transition can complete a JoinZoneRequest. Older loads
+    // can finish in AssetServer but must not publish CurrentZone or Loaded.
+    if let Some(event) = load_zone_events.iter().last() {
+        if let Some((_, ZoneLoadState::Initializing { mut zone, .. })) = cache.pending.take() {
+            zone.retire(&mut params.commands, &mut cache.retiring_assets);
         }
-
-        let cached_zone = zone_loader_cache.cache[zone_index].as_ref().unwrap();
-        loading_zones.push(LoadingZone {
-            state: LoadingZoneState::Loading,
-            handle: cached_zone.data_handle.clone(),
-            despawn_other_zones: event.despawn_other_zones,
-            zone_assets: Vec::default(),
-            ready_frames: 0,
+        cache.active = None;
+        params.commands.remove_resource::<ActiveDungeonLayout>();
+        params.commands.remove_resource::<CurrentZone>();
+        debug.entity = None;
+        let exclusive = event.despawn_other_zones
+            || packaged_dungeon_maps().is_ok_and(|maps| maps.contains_key(&event.id.get()));
+        let ZoneLoaderCache {
+            spawned,
+            retiring_assets,
+            ..
+        } = &mut *cache;
+        spawned.retain(|id, zone| {
+            // Instance geometry is per visit, including when reviving into the same map.
+            if zone.generated || (*id != event.id && exclusive) {
+                zone.retire(&mut params.commands, retiring_assets);
+                false
+            } else {
+                true
+            }
         });
+
+        let id = event.id;
+        if let Some(zone) = cache.spawned.remove(&id) {
+            activate_zone(
+                &mut cache,
+                &mut params.commands,
+                &mut debug,
+                &mut zone_events,
+                id,
+                zone,
+            );
+            return;
+        }
+        let load = zone_source(&params.game_data.zone_list, id).and_then(|source| match source {
+            ZoneSource::Static(path) => {
+                let handle = cache
+                    .static_assets
+                    .entry(id)
+                    .or_insert_with(|| params.asset_server.load(path))
+                    .clone();
+                Ok(ZoneLoadState::Reading(handle))
+            }
+            ZoneSource::Packaged(map) => {
+                let entity = spawn_dungeon_map(&mut params, map, &map.layout)?;
+                let handle = zone_loader_assets.add(ZoneLoaderAsset {
+                    zone_id: id,
+                    zone_path: PathBuf::new(),
+                    // Dedicated maps are flat, with no world blocks, placements or warps.
+                    zon: ZonFile {
+                        grid_per_patch: 4.0,
+                        grid_size: 250.0,
+                        ..Default::default()
+                    },
+                    zsc_cnst: empty_zsc(),
+                    zsc_deco: empty_zsc(),
+                    blocks: Vec::new(),
+                    npcs: Vec::new(),
+                });
+                Ok(ZoneLoadState::Initializing {
+                    zone: SpawnedZone {
+                        entity,
+                        handle,
+                        generated: true,
+                        render_assets: ZoneRenderAssets::default(),
+                    },
+                    physics_frames: 0,
+                })
+            }
+        });
+        match load {
+            Ok(load) => cache.pending = Some((id, load)),
+            Err(error) => {
+                cache.retiring_assets.clear();
+                report_zone_failure(&mut messages, id, error);
+            }
+        }
+        // Network snapshots in a transition frame belong to the previous visit.
+        return;
     }
 
-    let mut index = 0;
-    while index < loading_zones.len() {
-        let loading_zone = &mut loading_zones[index];
-
-        match loading_zone.state {
-            LoadingZoneState::Loading => {
-                match spawn_zone_params
-                    .asset_server
-                    .get_load_state(&loading_zone.handle)
-                {
-                    LoadState::NotLoaded | LoadState::Loading => {
-                        index += 1;
-                    }
-                    LoadState::Loaded => {
-                        if let Some(zone_data) = zone_loader_assets.get(&loading_zone.handle) {
-                            // Despawn other zones
-                            if loading_zone.despawn_other_zones {
-                                for cached_zone in zone_loader_cache
-                                    .cache
-                                    .iter_mut()
-                                    .filter_map(|x| x.as_mut())
-                                {
-                                    if let Some(spawned_entity) = cached_zone.spawned_entity.take()
-                                    {
-                                        spawn_zone_params
-                                            .commands
-                                            .entity(spawned_entity)
-                                            .despawn_recursive();
-                                    }
-                                }
-
-                                spawn_zone_params.commands.remove_resource::<CurrentZone>();
-                            }
-
-                            // Spawn next zone
-                            if let Ok((zone_entity, loading_assets)) =
-                                spawn_zone(&mut spawn_zone_params, zone_data)
-                            {
-                                zone_loader_cache.cache[zone_data.zone_id.get() as usize] =
-                                    Some(CachedZone {
-                                        data_handle: loading_zone.handle.clone(),
-                                        spawned_entity: Some(zone_entity),
-                                    });
-
-                                spawn_zone_params.commands.insert_resource(CurrentZone {
-                                    id: zone_data.zone_id,
-                                    handle: loading_zone.handle.clone(),
-                                });
-
-                                debug_inspector_state.entity = Some(zone_entity);
-                                loading_zone.zone_assets = loading_assets;
-                            }
-
-                            if loading_zone.zone_assets.is_empty() {
-                                zone_events.send(ZoneEvent::Loaded(zone_data.zone_id));
-                                loading_zones.remove(index);
-                            } else {
-                                loading_zone.state = LoadingZoneState::Spawned;
-                            }
-                        } else {
-                            index += 1;
-                        }
-                    }
-                    LoadState::Unloaded | LoadState::Failed => {
-                        loading_zones.remove(index);
+    if let Some((id, load)) = cache.pending.take() {
+        match load {
+            ZoneLoadState::Reading(handle) => {
+                let result = match params.asset_server.get_load_state(&handle) {
+                    LoadState::NotLoaded | LoadState::Loading => Ok(ZoneLoadState::Reading(handle)),
+                    LoadState::Unloaded | LoadState::Failed => Err(anyhow::anyhow!(
+                        "failed to read the static map (see asset log)"
+                    )),
+                    LoadState::Loaded => match zone_loader_assets.get(&handle) {
+                        Some(data) if data.zone_id == id => spawn_zone(&mut params, data, handle)
+                            .map(|zone| ZoneLoadState::Initializing {
+                                zone,
+                                physics_frames: 0,
+                            }),
+                        Some(data) => Err(anyhow::anyhow!(
+                            "static map returned zone {} instead",
+                            data.zone_id.get()
+                        )),
+                        None => Ok(ZoneLoadState::Reading(handle)),
+                    },
+                };
+                match result {
+                    Ok(load) => cache.pending = Some((id, load)),
+                    Err(error) => {
+                        cache.static_assets.remove(&id);
+                        cache.retiring_assets.clear();
+                        report_zone_failure(&mut messages, id, error);
                     }
                 }
             }
-            LoadingZoneState::Spawned => {
-                let is_loading = loading_zone.zone_assets.iter().any(|handle| {
+            ZoneLoadState::Initializing {
+                zone,
+                mut physics_frames,
+            } => {
+                if !zone.render_assets.object_meshes.iter().any(|handle| {
                     matches!(
-                        spawn_zone_params.asset_server.get_load_state(handle),
+                        params.asset_server.get_load_state(handle),
                         LoadState::NotLoaded | LoadState::Loading
                     )
-                });
-
-                if is_loading {
-                    index += 1;
-                } else if let Some(zone_data) = zone_loader_assets.get(&loading_zone.handle) {
-                    // The physics system will take 2 frames to initialise colliders properly
-                    loading_zone.ready_frames += 1;
-
-                    if loading_zone.ready_frames == 2 {
-                        zone_events.send(ZoneEvent::Loaded(zone_data.zone_id));
-                        loading_zones.remove(index);
-                    } else {
-                        index += 1;
-                    }
+                }) {
+                    physics_frames += 1;
+                }
+                if physics_frames == 2 {
+                    activate_zone(
+                        &mut cache,
+                        &mut params.commands,
+                        &mut debug,
+                        &mut zone_events,
+                        id,
+                        zone,
+                    );
                 } else {
-                    index += 1;
+                    cache.pending = Some((
+                        id,
+                        ZoneLoadState::Initializing {
+                            zone,
+                            physics_frames,
+                        },
+                    ));
                 }
             }
         }
+        return;
+    }
+
+    match (cache.active, layout_message) {
+        (_, Some(DungeonServerMessage::Left)) => {
+            params.commands.remove_resource::<ActiveDungeonLayout>()
+        }
+        (
+            Some(id),
+            Some(DungeonServerMessage::Layout {
+                dungeon_id, layout, ..
+            }),
+        ) => {
+            let result = (|| {
+                let map = packaged_dungeon_maps()?.get(&id.get()).with_context(|| {
+                    format!("Layout for dungeon {dungeon_id} is not ported for this map; no dedicated map binding")
+                })?;
+                let Some(active) = active_layout.as_ref() else {
+                    // Left closes this binding, even if the exit teleport hasn't arrived yet.
+                    return Ok(());
+                };
+                map.bind_layout(*dungeon_id, layout)?;
+                let zone = cache
+                    .spawned
+                    .get_mut(&id)
+                    .context("active map scene is missing")?;
+                if zone.generated && !same_layout(&active.layout, layout) {
+                    let entity = spawn_dungeon_map(&mut params, map, layout)?;
+                    params.commands.entity(zone.entity).despawn_recursive();
+                    zone.entity = entity;
+                    debug.entity = Some(entity);
+                }
+                // The packet changes geometry/fencing, never the active zone or join state.
+                install_dungeon_layout(&mut params.commands, map, layout);
+                Ok(())
+            })();
+            if let Err(error) = result {
+                if active_layout
+                    .as_ref()
+                    .is_some_and(|active| active.zone_id == id && active.dungeon_id == *dungeon_id)
+                    && cache.spawned.get(&id).is_some_and(|zone| zone.generated)
+                {
+                    // Do not keep provisional floor/colliders for a layout that
+                    // we now know does not represent the joined instance.
+                    if let Some(zone) = cache.spawned.remove(&id) {
+                        params.commands.entity(zone.entity).despawn_recursive();
+                    }
+                    cache.active = None;
+                    debug.entity = None;
+                    params.commands.remove_resource::<CurrentZone>();
+                    params.commands.remove_resource::<ActiveDungeonLayout>();
+                }
+                report_zone_failure(&mut messages, id, error);
+            }
+        }
+        _ => {}
     }
 }
 
-pub fn spawn_zone(
+fn empty_zsc() -> ZscFile {
+    ZscFile {
+        meshes: Vec::new(),
+        materials: Vec::new(),
+        effects: Vec::new(),
+        objects: Vec::new(),
+    }
+}
+
+fn spawn_dungeon_map(
+    params: &mut SpawnZoneParams,
+    map: &PackagedDungeonMap,
+    layout: &DungeonLayout,
+) -> Result<Entity> {
+    let theme = map.theme;
+    let geometry = DungeonGeometry::build(layout, theme)?;
+    let floor_texture = read_surface_texture(&params.vfs_resource.vfs, theme.floor)?;
+    let rim_texture = read_surface_texture(&params.vfs_resource.vfs, theme.rim)?;
+    let zone_entity = params
+        .commands
+        .spawn((
+            Name::new(map.name.clone()),
+            Zone { id: map.zone_id },
+            Transform::from_translation(MAP_TRANSLATION),
+            GlobalTransform::default(),
+            Visibility::default(),
+            ComputedVisibility::default(),
+        ))
+        .id();
+
+    let (floor_mesh, floor_collider) = geometry.floor.into_mesh_and_collider();
+    let floor = params
+        .commands
+        .spawn((
+            Name::new("Dungeon floor"),
+            ZoneObject::Terrain(ZoneObjectTerrain::default()),
+            bevy::pbr::PbrBundle {
+                mesh: params.meshes.add(floor_mesh),
+                material: params.standard_materials.add(StandardMaterial {
+                    base_color_texture: Some(params.images.add(floor_texture)),
+                    unlit: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            RigidBody::Fixed,
+            floor_collider,
+            CollisionGroups::new(
+                COLLISION_GROUP_ZONE_TERRAIN,
+                COLLISION_FILTER_MOVEABLE
+                    | COLLISION_FILTER_CLICKABLE
+                    | COLLISION_FILTER_INSPECTABLE,
+            ),
+        ))
+        .id();
+
+    let (rim_mesh, rim_collider) = geometry.rim.into_mesh_and_collider();
+    let rim = params
+        .commands
+        .spawn((
+            Name::new("Dungeon perimeter"),
+            bevy::pbr::PbrBundle {
+                mesh: params.meshes.add(rim_mesh),
+                material: params.standard_materials.add(StandardMaterial {
+                    base_color_texture: Some(params.images.add(rim_texture)),
+                    cull_mode: None,
+                    unlit: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            RigidBody::Fixed,
+            rim_collider,
+            // Camera obstruction only: the player wall sweep excludes terrain.
+            // Do not generate CANTMOVE from an approximation of the server fence.
+            CollisionGroups::new(
+                COLLISION_GROUP_ZONE_TERRAIN,
+                COLLISION_FILTER_COLLIDABLE | COLLISION_FILTER_INSPECTABLE,
+            ),
+        ))
+        .id();
+    params
+        .commands
+        .entity(zone_entity)
+        .push_children(&[floor, rim]);
+    Ok(zone_entity)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{load_game_data_irose, vfs_asset_io::VfsAssetIo, FilesystemConfig};
+    use bevy::{
+        asset::AssetPlugin,
+        ecs::event::ManualEventReader,
+        prelude::{
+            AddAsset, App, Events, HierarchyPlugin, MinimalPlugins, TransformPlugin, Update,
+        },
+        scene::ScenePlugin,
+    };
+    use bevy_rapier3d::prelude::{NoUserData, QueryFilter, RapierContext, RapierPhysicsPlugin};
+    use rose_data::DungeonRoom;
+    use rose_file_readers::{HostFilesystemDevice, VirtualFilesystem};
+
+    #[test]
+    fn zone_handoff_keeps_shared_render_assets_alive_without_retaining_entities() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .add_asset::<Image>()
+            .add_asset::<Mesh>()
+            .add_asset::<TerrainMaterial>()
+            .add_asset::<ObjectMaterial>();
+        let mut images = app.world.resource_mut::<Assets<Image>>();
+        let tile = images.add(Image::default());
+        let base_texture = images.add(Image::default());
+        let lightmap = images.add(Image::default());
+        let tile_weak = tile.clone_weak();
+        let base_texture_weak = base_texture.clone_weak();
+        let lightmap_weak = lightmap.clone_weak();
+        let terrain = app
+            .world
+            .resource_mut::<Assets<TerrainMaterial>>()
+            .add(TerrainMaterial {
+                textures: vec![tile],
+            });
+        let material = app
+            .world
+            .resource_mut::<Assets<ObjectMaterial>>()
+            .add(ObjectMaterial {
+                base_texture: Some(base_texture),
+                lightmap_texture: Some(lightmap),
+                ..Default::default()
+            });
+        let mesh = app
+            .world
+            .resource_mut::<Assets<Mesh>>()
+            .add(Mesh::new(PrimitiveTopology::TriangleList));
+        let mesh_weak = mesh.clone_weak();
+        let entity = app.world.spawn(terrain.clone()).id();
+        let prop = app.world.spawn((mesh.clone(), material.clone())).id();
+        let mut zone = SpawnedZone {
+            entity,
+            handle: Handle::default(),
+            generated: false,
+            render_assets: ZoneRenderAssets {
+                render_only: vec![terrain.clone_untyped(), material.clone_untyped()],
+                object_meshes: HashSet::from([mesh]),
+            },
+        };
+        let material_weak = material.clone_weak();
+        drop((terrain, material));
+        let mut queue = bevy::ecs::system::CommandQueue::default();
+        let mut commands = Commands::new(&mut queue, &app.world);
+        commands.entity(entity).add_child(prop);
+        let mut cache = ZoneLoaderCache::default();
+        zone.retire(&mut commands, &mut cache.retiring_assets);
+        queue.apply(&mut app.world);
+        assert!(app.world.get_entity(entity).is_none());
+        assert!(app.world.get_entity(prop).is_none());
+
+        for _ in 0..6 {
+            app.update();
+        }
+        let images = app.world.resource::<Assets<Image>>();
+        let meshes = app.world.resource::<Assets<Mesh>>();
+        assert!(images.get(&tile_weak).is_some());
+        assert!(images.get(&base_texture_weak).is_some());
+        assert!(meshes.get(&mesh_weak).is_some());
+        let next_tile = images.get_handle(tile_weak.id());
+        let next_base = images.get_handle(base_texture_weak.id());
+        let next_mesh = meshes.get_handle(mesh_weak.id());
+        cache.retiring_assets.clear();
+
+        for _ in 0..6 {
+            app.update();
+        }
+        let images = app.world.resource::<Assets<Image>>();
+        assert!(images.get(&next_tile).is_some());
+        assert!(images.get(&next_base).is_some());
+        assert!(app
+            .world
+            .resource::<Assets<Mesh>>()
+            .get(&next_mesh)
+            .is_some());
+        assert!(images.get(&lightmap_weak).is_none());
+        assert!(app
+            .world
+            .resource::<Assets<ObjectMaterial>>()
+            .get(&material_weak)
+            .is_none());
+    }
+
+    fn assets_fixture() -> Result<(GameData, Arc<VirtualFilesystem>)> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let vfs = Arc::new(VirtualFilesystem::new(vec![Box::new(
+            HostFilesystemDevice::new(root.join("rosebrowser/client/data")),
+        )]));
+        let data = load_game_data_irose(
+            &FilesystemConfig {
+                shared_catalogs: root.join("rose-offline/rose-data-json/content"),
+                client_catalogs: root.join("rosebrowser/content"),
+                ..Default::default()
+            },
+            &vfs,
+        )?;
+        Ok((data, vfs))
+    }
+
+    #[test]
+    #[ignore = "requires the extracted assets under rosebrowser/client/data"]
+    fn dungeon_maps_load_exact_static_export_above_255_headless() -> Result<()> {
+        let (data, vfs) = assets_fixture()?;
+        let world = data
+            .zone_list
+            .get_zone(ZoneId::new(4).unwrap())
+            .context("zone 4")?;
+        // A real export under a test ID. This is not a dungeon-to-world mapping.
+        let id = ZoneId::new(550).unwrap();
+        let mut rows = Vec::new();
+        rows.resize_with(usize::from(id.get()), || None);
+        rows.push(Some(ZoneListEntry {
+            id,
+            name: world.name,
+            description: world.description,
+            minimap_path: None,
+            minimap_start_x: 0,
+            minimap_start_y: 0,
+            zon_file_path: world.zon_file_path.clone(),
+            zsc_cnst_path: world.zsc_cnst_path.clone(),
+            zsc_deco_path: world.zsc_deco_path.clone(),
+            day_cycle: world.day_cycle,
+            morning_time: world.morning_time,
+            day_time: world.day_time,
+            evening_time: world.evening_time,
+            night_time: world.night_time,
+            skybox_id: world.skybox_id,
+            background_music_day: None,
+            background_music_night: None,
+            footstep_type: world.footstep_type,
+        }));
+        let list = Arc::new(ZoneList::new(data.string_database.clone(), rows));
+        let ZoneSource::Static(path) = zone_source(&list, id)? else {
+            anyhow::bail!("expected a static ZON path for the full-width ID");
+        };
+        assert_eq!(path, world.zon_file_path.path());
+
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(VfsAssetIo::new(vfs)))
+            .add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .add_asset::<ZoneLoaderAsset>();
+        let server = app.world.resource::<AssetServer>();
+        server.add_loader(ZoneLoader { zone_list: list });
+        let handle = server.load(path);
+        for _ in 0..500 {
+            app.update();
+            if let Some(asset) = app.world.resource::<Assets<ZoneLoaderAsset>>().get(&handle) {
+                assert_eq!(asset.zone_id, id);
+                assert!(asset
+                    .blocks
+                    .iter()
+                    .flatten()
+                    .any(|block| block.him.width > 1));
+                return Ok(());
+            }
+            ensure!(
+                app.world.resource::<AssetServer>().get_load_state(&handle) != LoadState::Failed,
+                "failed to read the test ZON through VfsAssetIo"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        anyhow::bail!("timed out loading the real ZON export")
+    }
+
+    #[test]
+    #[ignore = "requires the extracted assets under rosebrowser/client/data"]
+    fn dungeon_maps_transition_headless() -> Result<()> {
+        let (data, vfs) = assets_fixture()?;
+        let id = |id| ZoneId::new(id).unwrap();
+        assert!(matches!(
+            zone_source(&data.zone_list, id(20))?,
+            ZoneSource::Static(_)
+        ));
+        assert!(matches!(
+            zone_source(&data.zone_list, id(401))?,
+            ZoneSource::Packaged(_)
+        ));
+        assert!(zone_source(&data.zone_list, id(1000)).is_err());
+
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(VfsAssetIo::new(vfs.clone())))
+            .insert_resource(VfsResource { vfs })
+            .insert_resource(data)
+            .insert_resource(SpecularTexture {
+                image: Handle::default(),
+            })
+            .init_resource::<DebugInspector>()
+            .add_plugins((
+                MinimalPlugins,
+                AssetPlugin::default(),
+                ScenePlugin,
+                HierarchyPlugin,
+                TransformPlugin,
+                RapierPhysicsPlugin::<NoUserData>::default(),
+            ))
+            .add_asset::<ZoneLoaderAsset>()
+            .add_asset::<Mesh>()
+            .add_asset::<Image>()
+            .add_asset::<StandardMaterial>()
+            .add_asset::<SkyMaterial>()
+            .add_asset::<TerrainMaterial>()
+            .add_asset::<EffectMeshMaterial>()
+            .add_asset::<ParticleMaterial>()
+            .add_asset::<ObjectMaterial>()
+            .add_asset::<WaterMaterial>()
+            .add_event::<LoadZoneEvent>()
+            .add_event::<ZoneEvent>()
+            .add_event::<RoseBrowserEvent>()
+            .add_event::<MessageBoxEvent>()
+            .add_systems(Update, zone_loader_system);
+
+        let mut loaded = ManualEventReader::<ZoneEvent>::default();
+        let mut read_loaded = |app: &App| {
+            loaded
+                .iter(app.world.resource::<Events<ZoneEvent>>())
+                .map(|&ZoneEvent::Loaded(id)| id)
+                .collect::<Vec<_>>()
+        };
+        app.world.send_event(LoadZoneEvent::new(id(301)));
+        app.update();
+        assert!(!app.world.contains_resource::<CurrentZone>());
+        assert!(read_loaded(&app).is_empty());
+
+        // Cancel a map with geometry already queued before it can acknowledge the join.
+        app.world.send_event(LoadZoneEvent::new(id(401)));
+        app.update();
+        app.update();
+        assert!(read_loaded(&app).is_empty());
+        app.update();
+        assert_eq!(read_loaded(&app), [id(401)]);
+        assert_eq!(app.world.resource::<CurrentZone>().id, id(401));
+        assert_eq!(app.world.resource::<ActiveDungeonLayout>().dungeon_id, 101);
+
+        let layout = DungeonLayout {
+            corridors: Vec::new(),
+            rooms: vec![DungeonRoom {
+                x: 530_000.0,
+                y: 520_000.0,
+                radius: 800.0,
+            }],
+        };
+        app.world
+            .send_event(RoseBrowserEvent(ServerMessage::Dungeon(
+                DungeonServerMessage::Layout {
+                    dungeon_id: 101,
+                    layout: layout.clone(),
+                    wall_style: None,
+                },
+            )));
+        app.update();
+        app.update();
+        assert!(read_loaded(&app).is_empty());
+        assert!(same_layout(
+            &app.world.resource::<ActiveDungeonLayout>().layout,
+            &layout
+        ));
+        assert_eq!(app.world.resource::<CurrentZone>().id, id(401));
+        let rapier = app.world.resource::<RapierContext>();
+        assert!(rapier
+            .cast_ray(
+                Vec3::new(5300.0, 5.0, -5200.0),
+                -Vec3::Y,
+                10.0,
+                false,
+                QueryFilter::new().groups(CollisionGroups::new(
+                    COLLISION_FILTER_CLICKABLE,
+                    COLLISION_GROUP_ZONE_TERRAIN
+                ))
+            )
+            .is_some());
+
+        app.world
+            .send_event(RoseBrowserEvent(ServerMessage::Dungeon(
+                DungeonServerMessage::Left,
+            )));
+        app.update();
+        assert!(!app.world.contains_resource::<ActiveDungeonLayout>());
+        let invalid_layout = || {
+            RoseBrowserEvent(ServerMessage::Dungeon(DungeonServerMessage::Layout {
+                dungeon_id: 101,
+                layout: DungeonLayout::default(),
+                wall_style: None,
+            }))
+        };
+        app.world.send_event(invalid_layout());
+        app.update();
+        assert_eq!(app.world.resource::<CurrentZone>().id, id(401));
+        assert!(!app.world.contains_resource::<ActiveDungeonLayout>());
+
+        app.world.send_event(LoadZoneEvent::new(id(401)));
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(read_loaded(&app), [id(401)]);
+        app.world.send_event(invalid_layout());
+        app.update();
+        assert!(read_loaded(&app).is_empty());
+        assert!(!app.world.contains_resource::<CurrentZone>());
+        assert!(!app.world.contains_resource::<ActiveDungeonLayout>());
+
+        app.world.send_event(LoadZoneEvent::new(id(1000)));
+        app.update();
+        assert!(read_loaded(&app).is_empty());
+        assert!(!app.world.contains_resource::<CurrentZone>());
+        let mut messages = ManualEventReader::<MessageBoxEvent>::default();
+        assert!(messages.iter(app.world.resource::<Events<MessageBoxEvent>>()).any(|event| matches!(
+            event,
+            MessageBoxEvent::Show { message, .. } if message.contains("1000") && message.contains("no static export or packaged layout")
+        )));
+        Ok(())
+    }
+}
+
+fn spawn_zone(
     params: &mut SpawnZoneParams,
     zone_data: &ZoneLoaderAsset,
-) -> Result<(Entity, Vec<HandleUntyped>), anyhow::Error> {
+    handle: Handle<ZoneLoaderAsset>,
+) -> Result<SpawnedZone> {
     let SpawnZoneParams {
         commands,
         asset_server,
@@ -540,12 +1202,13 @@ pub fn spawn_zone(
         particle_materials,
         object_materials,
         water_materials,
+        ..
     } = params;
 
     let zone_list_entry = game_data
         .zone_list
         .get_zone(zone_data.zone_id)
-        .ok_or(ZoneLoadError::InvalidZoneId)?;
+        .with_context(|| format!("no zone entry for {}", zone_data.zone_id.get()))?;
 
     let mut tile_textures: Vec<Handle<Image>> =
         Vec::with_capacity(zone_data.zon.tile_textures.len());
@@ -557,19 +1220,9 @@ pub fn spawn_zone(
         tile_textures.push(asset_server.load(path));
     }
 
-    let water_material = {
-        let mut water_material_textures = Vec::with_capacity(25);
-        for i in 1..=25 {
-            water_material_textures
-                .push(asset_server.load(format!("3DDATA/JUNON/WATER/OCEAN01_{:02}.DDS", i)));
-        }
+    let mut water_material = None;
 
-        water_materials.add(WaterMaterial {
-            textures: water_material_textures,
-        })
-    };
-
-    let mut zone_loading_assets: Vec<HandleUntyped> = Vec::default();
+    let mut render_assets = ZoneRenderAssets::default();
     let zone_entity = commands
         .spawn((
             Zone {
@@ -586,14 +1239,20 @@ pub fn spawn_zone(
         .skybox_id
         .and_then(|skybox_id| game_data.skybox.get_skybox_data(skybox_id))
     {
-        let skybox_entity = spawn_skybox(commands, asset_server, sky_materials, skybox_data);
+        let skybox_entity = spawn_skybox(
+            commands,
+            asset_server,
+            sky_materials,
+            skybox_data,
+            &mut render_assets,
+        );
         commands.entity(zone_entity).add_child(skybox_entity);
     }
 
     for block_y in 0..64 {
         for block_x in 0..64 {
             if let Some(block_data) = zone_data.blocks[block_x + block_y * 64].as_ref() {
-                let terrain_entity = spawn_terrain(
+                let (terrain_entity, material) = spawn_terrain(
                     commands,
                     asset_server,
                     meshes,
@@ -602,6 +1261,7 @@ pub fn spawn_zone(
                     zone_data,
                     block_data,
                 );
+                render_assets.render_only.push(material.clone_untyped());
                 commands.entity(zone_entity).add_child(terrain_entity);
 
                 if let Some(ifo) = block_data.ifo.as_ref() {
@@ -610,10 +1270,21 @@ pub fn spawn_zone(
                         .join(format!("{}_{}/LIGHTMAP/", block_x, block_y));
 
                     for (plane_start, plane_end) in ifo.water_planes.iter() {
+                        let material = water_material.get_or_insert_with(|| {
+                            let textures = (1..=25)
+                                .map(|i| {
+                                    asset_server
+                                        .load(format!("3DDATA/JUNON/WATER/OCEAN01_{i:02}.DDS"))
+                                })
+                                .collect();
+                            let material = water_materials.add(WaterMaterial { textures });
+                            render_assets.render_only.push(material.clone_untyped());
+                            material
+                        });
                         let water_entity = spawn_water(
                             commands,
                             meshes,
-                            &water_material,
+                            material,
                             ifo.water_size,
                             Vec3::new(plane_start.x, plane_start.y, plane_start.z),
                             Vec3::new(plane_end.x, plane_end.y, plane_end.z),
@@ -625,7 +1296,7 @@ pub fn spawn_zone(
                         let event_entity = spawn_object(
                             commands,
                             asset_server,
-                            &mut zone_loading_assets,
+                            &mut render_assets,
                             vfs_resource,
                             effect_mesh_materials.as_mut(),
                             particle_materials.as_mut(),
@@ -653,7 +1324,7 @@ pub fn spawn_zone(
                         let warp_entity = spawn_object(
                             commands,
                             asset_server,
-                            &mut zone_loading_assets,
+                            &mut render_assets,
                             vfs_resource,
                             effect_mesh_materials.as_mut(),
                             particle_materials.as_mut(),
@@ -686,7 +1357,7 @@ pub fn spawn_zone(
                         let object_entity = spawn_object(
                             commands,
                             asset_server,
-                            &mut zone_loading_assets,
+                            &mut render_assets,
                             vfs_resource,
                             effect_mesh_materials.as_mut(),
                             particle_materials.as_mut(),
@@ -715,7 +1386,7 @@ pub fn spawn_zone(
                         let object_entity = spawn_object(
                             commands,
                             asset_server,
-                            &mut zone_loading_assets,
+                            &mut render_assets,
                             vfs_resource,
                             effect_mesh_materials.as_mut(),
                             particle_materials.as_mut(),
@@ -768,7 +1439,12 @@ pub fn spawn_zone(
         }
     }
 
-    Ok((zone_entity, zone_loading_assets))
+    Ok(SpawnedZone {
+        entity: zone_entity,
+        handle,
+        generated: false,
+        render_assets,
+    })
 }
 
 const SKYBOX_MODEL_SCALE: f32 = 10.0;
@@ -778,14 +1454,20 @@ fn spawn_skybox(
     asset_server: &AssetServer,
     sky_materials: &mut Assets<SkyMaterial>,
     skybox_data: &SkyboxData,
+    render_assets: &mut ZoneRenderAssets,
 ) -> Entity {
+    let mesh = asset_server.load::<Mesh, _>(skybox_data.mesh.path());
+    let material = sky_materials.add(SkyMaterial {
+        texture_day: Some(asset_server.load(skybox_data.texture_day.path())),
+        texture_night: Some(asset_server.load(skybox_data.texture_night.path())),
+    });
+    render_assets
+        .render_only
+        .extend([mesh.clone_untyped(), material.clone_untyped()]);
     commands
         .spawn((
-            asset_server.load::<Mesh, _>(skybox_data.mesh.path()),
-            sky_materials.add(SkyMaterial {
-                texture_day: Some(asset_server.load(skybox_data.texture_day.path())),
-                texture_night: Some(asset_server.load(skybox_data.texture_night.path())),
-            }),
+            mesh,
+            material,
             Transform::from_scale(Vec3::splat(SKYBOX_MODEL_SCALE)),
             GlobalTransform::default(),
             Visibility::default(),
@@ -801,10 +1483,10 @@ fn spawn_terrain(
     asset_server: &AssetServer,
     meshes: &mut Assets<Mesh>,
     terrain_materials: &mut Assets<TerrainMaterial>,
-    tile_textures: &Vec<Handle<Image>>,
+    tile_textures: &[Handle<Image>],
     zone_data: &ZoneLoaderAsset,
     block_data: &ZoneLoaderBlock,
-) -> Entity {
+) -> (Entity, Handle<TerrainMaterial>) {
     let offset_x = 160.0 * block_data.block_x as f32;
     let offset_y = 160.0 * (65.0 - block_data.block_y as f32);
 
@@ -989,14 +1671,15 @@ fn spawn_terrain(
         }
     }
 
-    commands
+    let material = terrain_materials.add(terrain_material);
+    let entity = commands
         .spawn((
             ZoneObject::Terrain(ZoneObjectTerrain {
                 block_x: block_data.block_x as u32,
                 block_y: block_data.block_y as u32,
             }),
             meshes.add(mesh),
-            terrain_materials.add(terrain_material),
+            material.clone(),
             Transform::from_xyz(offset_x, 0.0, -offset_y),
             GlobalTransform::default(),
             Visibility::default(),
@@ -1013,7 +1696,8 @@ fn spawn_terrain(
                     | COLLISION_FILTER_CLICKABLE,
             ),
         ))
-        .id()
+        .id();
+    (entity, material)
 }
 
 fn spawn_water(
@@ -1084,7 +1768,7 @@ fn spawn_water(
 fn spawn_object(
     commands: &mut Commands,
     asset_server: &AssetServer,
-    zone_loading_assets: &mut Vec<HandleUntyped>,
+    render_assets: &mut ZoneRenderAssets,
     vfs_resource: &VfsResource,
     effect_mesh_materials: &mut Assets<EffectMeshMaterial>,
     particle_materials: &mut Assets<ParticleMaterial>,
@@ -1168,7 +1852,7 @@ fn spawn_object(
                 mesh_cache.insert(mesh_id, Some(handle.clone()));
                 handle
             });
-            zone_loading_assets.push(mesh.clone_untyped());
+            render_assets.object_meshes.insert(mesh.clone());
             let lit_part = lit_object.and_then(|lit_object| {
                 for part in lit_object.parts.iter() {
                     if part_index == part.object_part_index as usize {
@@ -1221,6 +1905,7 @@ fn spawn_object(
                     lightmap_uv_scale,
                 });
 
+                render_assets.render_only.push(handle.clone_untyped());
                 material_cache.insert(material_id, Some(handle.clone()));
                 handle
             });

@@ -1,0 +1,155 @@
+/* Classic player, target, summon and tracker from style.less / mobile.less.
+   Append after hud.rcss and toggle rose-classic on #rose-hud. */
+.rose-classic #hud-player, .rose-classic .hud-floating {
+  padding: 5px;
+  background-color: #323232b3;
+  border: 1px black;
+  border-radius: 5px;
+}
+
+.rose-classic #hud-player {
+  top: 10px;
+  left: 10px;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.rose-classic .hud-level-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+.rose-classic .hud-hex, .rose-classic #hud-player-flourish,
+.rose-classic .hud-floating-wash, .rose-classic .hud-quest-marker { display: none; }
+
+.rose-classic #hud-player-bars {
+  width: 202px;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  decorator: none;
+}
+
+.rose-classic #hud-player-level,
+.rose-classic #hud-player-name,
+.rose-classic #hud-target-name,
+.rose-classic #hud-target-level,
+.rose-classic #hud-summon-label {
+  color: white;
+  font-size: 13px;
+  line-height: 15px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  font-effect: outline(1px black);
+}
+
+/* Reserve space for the separate level element on the one-line heading. */
+.rose-classic #hud-player-level { width: auto; text-align: right; }
+.rose-classic #hud-player-name {
+  margin-right: 64px;
+  padding-bottom: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rose-classic #hud-player-ammo {
+  top: 0;
+  left: 100%;
+  margin-left: 4px;
+  border-color: #777;
+  background-color: #28282866;
+}
+
+.rose-classic #hud-player-buffs { left: 5px; width: 202px; margin-top: 4px; z-index: 2; }
+.rose-classic .hud-buff-missing { background-color: #323232b3; }
+
+.rose-classic #hud-target { margin-left: -127px; }
+/* Leave room for the first buff row above the passive summon frame. */
+.rose-classic #hud-summon { top: 120px; bottom: auto; left: 10px; }
+
+.rose-classic #hud-player-hp, .rose-classic #hud-player-mp, .rose-classic .hud-floating-gauge {
+  height: 1.5em;
+  line-height: 1.5em;
+  margin: 0;
+  color: white;
+  font-size: 13px;
+  border-color: #252525;
+}
+
+.rose-classic #hud-player-hp, .rose-classic #hud-player-mp {
+  width: 200px;
+  background-color: transparent;
+  decorator: vertical-gradient(#787878b3 #3c3c3cb3);
+}
+
+.rose-classic .hud-player-resource .hud-gauge-value { text-align: right; padding-right: 5px; }
+.rose-classic .hud-player-resource .hud-gauge-separator,
+.rose-classic .hud-player-resource .hud-gauge-percent { display: block; }
+.rose-classic .hud-player-resource .hud-gauge-fill { border-width: 0; border-radius: 2px; }
+
+.rose-classic #hud-player-hp-fill { decorator: none; background-color: #ff000080; }
+.rose-classic #hud-player-mp-fill { decorator: none; background-color: #0000ff80; }
+
+.rose-classic #hud-player-xp {
+  width: 200px;
+  height: .5em;
+  margin-top: 0;
+  border-width: 1px;
+  border-color: #252525;
+  border-radius: 2px;
+  background-color: transparent;
+}
+
+.rose-classic .hud-xp-divisions { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.rose-classic .hud-xp-divisions div {
+  flex: 1 1 0px;
+  border-right: 2px #00000080;
+  background-color: #96966466;
+}
+
+.rose-classic #hud-player-xp-fill { background-color: #c8c80073; }
+
+/* The host's Modern inline top must be cleared in Classic mode. Keep the
+   existing max-height and square scroll clips so every row stays reachable. */
+.rose-classic #hud-quest-tracker {
+  left: auto;
+  top: 200px;
+  right: 10px;
+  width: 230px;
+  min-width: 120px;
+  max-width: 90vw;
+  padding: 5px;
+  background-color: #14141400;
+  border: 1px #ffffff00;
+  border-radius: 0;
+  transition: background-color 0.12s quadratic-out, border-color 0.12s quadratic-out;
+}
+
+.rose-classic #hud-quest-tracker:hover { background-color: #14141473; border-color: #ffffff2e; }
+.rose-classic #hud-quest-close { border-color: #252525; border-radius: 5px; color: white; }
+.rose-classic #hud-quest-close:hover { border-color: #be6964; }
+.rose-classic #hud-quest-close:active { border-color: #d27869; }
+.rose-classic .hud-quest-row { margin-bottom: 6px; padding: 3px; border-width: 0; border-radius: 0; decorator: none; }
+.rose-classic .hud-quest-row:hover { background-color: #ffffff14; }
+.rose-classic .hud-quest-title { color: white; font-size: 13px; line-height: 15px; letter-spacing: 1px; }
+.rose-classic .hud-quest-objective { color: #d2d2d2; line-height: 12px; padding: 0 0 0 6px; }
+.rose-classic .hud-quest-title, .rose-classic .hud-quest-objective { font-effect: outline(1px black); }
+.rose-classic .hud-quest-objective.done { color: #8cdc8c; }
+
+@media (max-height: 500px) {
+  .rose-classic #hud-player-bars, .rose-classic #hud-player-buffs { width: 142px; }
+  .rose-classic #hud-player-hp, .rose-classic #hud-player-mp, .rose-classic #hud-player-xp { width: 140px; }
+  .rose-classic #hud-player-hp, .rose-classic #hud-player-mp { height: 11px; line-height: 11px; font-size: 10px; }
+  .rose-classic #hud-player-xp { height: 4px; }
+  .rose-classic #hud-player-name, .rose-classic #hud-player-level { font-size: 10px; }
+  .rose-classic #hud-player-name { margin-right: 48px; }
+  .rose-classic #hud-summon { top: 105px; }
+}
+
+@media (max-width: 480px) {
+  .rose-classic #hud-quest-tracker { min-width: 0; max-width: 48vw; }
+}

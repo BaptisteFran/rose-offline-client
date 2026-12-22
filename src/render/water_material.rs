@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
 use bevy::{
-    asset::{load_internal_asset, Handle},
+    asset::Handle,
     ecs::{
         query::ROQueryItem,
         system::{lifetimeless::SRes, SystemParamItem},
@@ -36,7 +36,10 @@ use bevy::{
     },
 };
 
-use crate::render::zone_lighting::{SetZoneLightingBindGroup, ZoneLightingUniformMeta};
+use crate::render::{
+    shader_assets::register_shader,
+    zone_lighting::{SetZoneLightingBindGroup, ZoneLightingUniformMeta},
+};
 
 pub const WATER_MESH_MATERIAL_SHADER_HANDLE: HandleUntyped =
     HandleUntyped::weak_from_u64(Shader::TYPE_UUID, 0x333959e64b35d5d9);
@@ -50,12 +53,7 @@ pub struct WaterMaterialPlugin {
 
 impl Plugin for WaterMaterialPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            WATER_MESH_MATERIAL_SHADER_HANDLE,
-            "shaders/water_material.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, WATER_MESH_MATERIAL_SHADER_HANDLE);
 
         app.add_plugins(MaterialPlugin::<
             WaterMaterial,

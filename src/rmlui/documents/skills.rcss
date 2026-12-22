@@ -1,0 +1,76 @@
+/* Leave enough width for seven 50px pitches even with the scrollbar. */
+.skills-layout { display: flex; flex: 1 1 0px; min-height: 0; }
+.skills-categories { position: relative; z-index: 1; flex: 0 0 76px; }
+.skills-category { border-right-width: 0; border-radius: 5px 0 0 5px; }
+.skills-category.active { border-left-width: 2px; }
+#skills-tree { margin-top: 8px; }
+
+.skills-main {
+  display: flex;
+  flex: 1 1 0px;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin-left: -1px;
+}
+.skills-well { border-radius: 0 0 5px 0; }
+.skills-tab-caption {
+  box-sizing: border-box;
+  height: 22px;
+  border: 1px #dfce9b;
+  border-bottom-width: 2px;
+  border-radius: 5px 5px 0 0;
+  decorator: vertical-gradient(#317e78 #164e56);
+  color: #fff6df;
+  line-height: 19px;
+  text-align: center;
+  pointer-events: none;
+}
+.skills-page { padding: 5px; }
+.skills-grid { display: flex; flex-wrap: wrap; max-width: 352px; }
+
+.skill-grid-slot { margin: 5px; tab-index: auto; }
+.skill-grid-slot:hover, .skill-grid-slot:focus { border-color: #dfce9b94; }
+.skill-grid-slot.active { border-color: #dfce9b; background-color: #276b61a6; }
+.skill-grid-slot.empty, .skill-grid-slot.empty:hover, .skill-grid-slot.empty:focus {
+  border-color: #777777;
+  background-color: #28282866;
+  tab-index: none;
+  cursor: default;
+}
+
+.skill-grid-cooldown, .skill-grid-cooldown-label {
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+}
+.skill-grid-cooldown { z-index: 2; top: 0; height: 0%; background-color: #000000ad; }
+.skill-grid-cooldown-label {
+  z-index: 3;
+  top: 12px;
+  background-color: #041e24cc;
+  color: #fff6df;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 12px;
+  text-align: center;
+}
+
+/* Selection and activation remain visible while only the icon grid scrolls. */
+.skills-detail {
+  flex-shrink: 0;
+  margin-top: 5px;
+  padding: 5px 6px 2px;
+  border-top: 1px #dfce9b47;
+}
+.skills-detail-row, .skills-selection-heading { display: flex; align-items: center; gap: 8px; }
+.skills-selection { flex: 1 1 0px; min-width: 0; }
+#skills-selected-name, #skills-selected-status { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#skills-selected-name { flex: 1 1 0px; min-width: 0; font-weight: bold; }
+#skills-selected-status { flex: 0 1 auto; min-width: 0; color: #bbd0c8; font-size: 11px; }
+#skills-selected-costs { min-height: 14px; font-size: 11px; line-height: 14px; }
+.skill-cost { display: inline-block; margin-right: 6px; color: #dfce9b; }
+.skill-cost.unmet { color: #ffa39b; }
+#skills-use { flex: 0 0 54px; }
+.skills-hint { margin-top: 3px; color: #bbd0c8; font-size: 11px; line-height: 14px; }

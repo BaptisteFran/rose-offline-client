@@ -1,8 +1,13 @@
+#[cfg(all(target_os = "linux", feature = "packed-assets", not(feature = "rmlui")))]
+compile_error!("Packaged Linux clients require RmlUi. Prepare it with `sh rose-rmlui/scripts/prepare-rmlui.sh` and build with `--features rmlui,packed-assets`.");
+
+use anyhow::Context;
 use directories::ProjectDirs;
 use lazy_static::lazy_static;
 use rose_data::ZoneId;
 use rose_offline_client::{
-    load_config, run_game, run_model_viewer, run_zone_viewer, FilesystemDeviceConfig, SystemsConfig,
+    asset_pack::read_key, check_assets, load_config, run_game, run_model_viewer, run_zone_viewer,
+    FilesystemDeviceConfig, SystemsConfig,
 };
 use std::path::{Path, PathBuf};
 
@@ -13,8 +18,13 @@ lazy_static! {
     };
 }
 
-fn main() {
-    let command = clap::Command::new("rose-offline-client")
+fn cli() -> clap::Command<'static> {
+    clap::Command::new("rose-offline-client")
+        .arg(
+            clap::Arg::new("licenses")
+                .long("licenses")
+                .help("Print the client and third-party license notices"),
+        )
         .arg(
             clap::Arg::new("config")
                 .long("config")
@@ -52,6 +62,51 @@ fn main() {
                 .takes_value(true),
         )
         .arg(
+            clap::Arg::new("shared-catalogs")
+                .long("shared-catalogs")
+                .takes_value(true)
+                .value_parser(clap::value_parser!(PathBuf))
+                .help("Directory containing the shared rose-offline JSON catalogs"),
+        )
+        .arg(
+            clap::Arg::new("client-catalogs")
+                .long("client-catalogs")
+                .takes_value(true)
+                .value_parser(clap::value_parser!(PathBuf))
+                .help("Directory containing the RoseBrowser client JSON catalogs"),
+        )
+        .arg(
+            clap::Arg::new("asset-pack")
+                .long("asset-pack")
+                .takes_value(true)
+                .multiple_occurrences(true)
+                .value_parser(clap::value_parser!(PathBuf))
+                .requires("asset-key-file")
+                .conflicts_with_all(&[
+                    "data-path",
+                    "data-idx",
+                    "data-aruavfs-idx",
+                    "data-titanvfs-idx",
+                    "data-iroseph-idx",
+                    "shared-catalogs",
+                    "client-catalogs",
+                ])
+                .help("Read game data from an encrypted desktop pack instead of loose files (repeatable)"),
+        )
+        .arg(
+            clap::Arg::new("asset-key-file")
+                .long("asset-key-file")
+                .takes_value(true)
+                .value_parser(clap::value_parser!(PathBuf))
+                .requires("asset-pack")
+                .help("Path to the raw 32-byte prototype asset key"),
+        )
+        .arg(
+            clap::Arg::new("check-assets")
+                .long("check-assets")
+                .help("Check startup assets and model indexes without opening a window"),
+        )
+        .arg(
             clap::Arg::new("zone")
                 .long("zone")
                 .help("Runs as zone viewer, loading the specified zone")
@@ -75,15 +130,27 @@ fn main() {
         .arg(
             clap::Arg::new("ip")
                 .long("ip")
-                .help("Server IP for game login")
+                .help("Server hostname or IP for game login")
                 .takes_value(true),
         )
         .arg(
             clap::Arg::new("port")
                 .long("port")
-                .help("Server port for game login")
+                .help("Server port for game login (default 29000)")
                 .takes_value(true)
-                .default_value("29000"),
+                .value_parser(clap::value_parser!(u16).range(1..)),
+        )
+        .arg(
+            clap::Arg::new("ws-url")
+                .long("ws-url")
+                .help("Game WebSocket URL template with {port}, {wsPort} or {host}")
+                .takes_value(true),
+        )
+        .arg(
+            clap::Arg::new("ws-origin")
+                .long("ws-origin")
+                .help("Origin sent with each WebSocket handshake")
+                .takes_value(true),
         )
         .arg(
             clap::Arg::new("username")
@@ -150,8 +217,24 @@ fn main() {
             .takes_value(true)
                 .value_parser(["irose"])
                 .help("Select which game version to use for ui."),
+        )
+}
+
+fn main() -> anyhow::Result<()> {
+    let matches = cli().get_matches();
+
+    if matches.is_present("licenses") {
+        println!(
+            "Rose Portal native client\n\n{}",
+            include_str!("../LICENSE")
         );
-    let matches = command.get_matches();
+        #[cfg(feature = "rmlui")]
+        {
+            println!("\nRmlUi 6.2\n\n{}", rose_rmlui::LICENSE);
+            println!("\nFreeType\n\n{}", rose_rmlui::FREETYPE_LICENSE);
+        }
+        return Ok(());
+    }
 
     let result = std::fs::create_dir_all(LOCAL_STORAGE_DIR.as_path());
     if let Err(error) = result {
@@ -175,8 +258,24 @@ fn main() {
         config.server.ip = ip.into();
     }
 
-    if let Some(port) = matches.value_of("port").and_then(|s| s.parse::<u16>().ok()) {
-        config.server.port = port;
+    if let Some(port) = matches.get_one::<u16>("port") {
+        config.server.port = *port;
+    }
+
+    if let Some(url) = matches.value_of("ws-url") {
+        config.server.ws_url = Some(url.into());
+    }
+
+    if let Some(origin) = matches.value_of("ws-origin") {
+        config.server.ws_origin = Some(origin.into());
+    }
+
+    if let Some(dir) = matches.get_one::<PathBuf>("shared-catalogs") {
+        config.filesystem.shared_catalogs = dir.clone();
+    }
+
+    if let Some(dir) = matches.get_one::<PathBuf>("client-catalogs") {
+        config.filesystem.client_catalogs = dir.clone();
     }
 
     if let Some(username) = matches.value_of("username") {
@@ -265,18 +364,39 @@ fn main() {
         config
             .filesystem
             .devices
-            .push(FilesystemDeviceConfig::Directory(directory_path.into()));
+            .insert(0, FilesystemDeviceConfig::Directory(directory_path.into()));
     }
 
-    if config.filesystem.devices.is_empty() && Path::exists(Path::new("data.idx")) {
+    if let Some(pack_paths) = matches.get_many::<PathBuf>("asset-pack") {
+        let key_path = matches
+            .get_one::<PathBuf>("asset-key-file")
+            .context("Missing --asset-key-file")?;
+        let key = read_key(key_path)
+            .with_context(|| format!("Reading asset key file {}", key_path.display()))?;
+        config
+            .filesystem
+            .mount_asset_packs(pack_paths.map(PathBuf::as_path), &key)?;
+    } else if config.filesystem.devices.is_empty() && Path::exists(Path::new("data.idx")) {
         config
             .filesystem
             .devices
             .push(FilesystemDeviceConfig::Vfs("data.idx".into()));
     }
 
-    if matches.is_present("model-viewer") {
-        run_model_viewer(&config);
+    if matches.is_present("check-assets") {
+        check_assets(&config)?;
+        println!("Startup catalogs and model indexes loaded successfully.");
+        println!(
+            "Compiled UI: {}",
+            if cfg!(feature = "rmlui") {
+                "RmlUi"
+            } else {
+                "egui"
+            }
+        );
+        Ok(())
+    } else if matches.is_present("model-viewer") {
+        run_model_viewer(&config)
     } else if matches.is_present("zone-viewer") {
         run_zone_viewer(
             &config,
@@ -284,8 +404,119 @@ fn main() {
                 .value_of("zone")
                 .and_then(|str| str.parse::<u16>().ok())
                 .and_then(ZoneId::new),
-        );
+        )
     } else {
-        run_game(&config, SystemsConfig::default());
+        run_game(&config, SystemsConfig::default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cli_accepts_values_for_port_and_catalog_paths() {
+        let matches = cli()
+            .try_get_matches_from([
+                "rose-offline-client",
+                "--port",
+                "29000",
+                "--shared-catalogs",
+                "shared catalog",
+                "--client-catalogs",
+                "client catalog",
+            ])
+            .unwrap();
+        assert_eq!(matches.get_one::<u16>("port"), Some(&29000));
+        assert_eq!(
+            matches
+                .get_one::<PathBuf>("shared-catalogs")
+                .map(PathBuf::as_path),
+            Some(Path::new("shared catalog"))
+        );
+        assert_eq!(
+            matches
+                .get_one::<PathBuf>("client-catalogs")
+                .map(PathBuf::as_path),
+            Some(Path::new("client catalog"))
+        );
+    }
+
+    #[test]
+    fn cli_requires_pack_and_key_together_and_rejects_loose_overrides() {
+        let pack = ["rose-offline-client", "--asset-pack", "game.pack"];
+        let key = ["--asset-key-file", "game.key"];
+        assert!(cli().try_get_matches_from(pack).is_err());
+        assert!(cli()
+            .try_get_matches_from(["rose-offline-client", key[0], key[1]])
+            .is_err());
+        assert!(cli()
+            .try_get_matches_from(pack.into_iter().chain(key))
+            .is_ok());
+        for flag in [
+            "--data-path",
+            "--data-idx",
+            "--shared-catalogs",
+            "--client-catalogs",
+        ] {
+            assert!(cli()
+                .try_get_matches_from(pack.into_iter().chain(key).chain([flag, "loose"]))
+                .is_err());
+        }
+    }
+
+    #[test]
+    fn cli_accepts_repeated_asset_packs_with_one_key() {
+        let packs = [
+            "rose-offline-client",
+            "--asset-pack",
+            "base.pack",
+            "--asset-pack",
+            "maps pack",
+        ];
+        let key = ["--asset-key-file", "game.key"];
+        assert!(cli().try_get_matches_from(packs).is_err());
+        let matches = cli()
+            .try_get_matches_from(packs.into_iter().chain(key))
+            .unwrap();
+        assert_eq!(
+            matches
+                .get_many::<PathBuf>("asset-pack")
+                .unwrap()
+                .map(PathBuf::as_path)
+                .collect::<Vec<_>>(),
+            [Path::new("base.pack"), Path::new("maps pack")]
+        );
+        assert_eq!(
+            matches
+                .get_one::<PathBuf>("asset-key-file")
+                .map(PathBuf::as_path),
+            Some(Path::new("game.key"))
+        );
+        assert!(cli()
+            .try_get_matches_from(
+                packs
+                    .into_iter()
+                    .chain(key)
+                    .chain(["--asset-key-file", "other.key"])
+            )
+            .is_err());
+        assert!(cli()
+            .try_get_matches_from(packs.into_iter().chain(key).chain(["--data-path", "loose"]))
+            .is_err());
+    }
+
+    #[test]
+    fn cli_rejects_invalid_port_overrides() {
+        assert!(cli()
+            .try_get_matches_from(["rose-offline-client", "--port"])
+            .is_err());
+        for invalid in ["0", "65536", "not-a-port"] {
+            assert!(cli()
+                .try_get_matches_from(["rose-offline-client", "--port", invalid])
+                .is_err());
+        }
+        let matches = cli().try_get_matches_from(["rose-offline-client"]).unwrap();
+        assert_eq!(matches.get_one::<u16>("port"), None);
     }
 }

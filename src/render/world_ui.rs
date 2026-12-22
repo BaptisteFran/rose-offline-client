@@ -1,7 +1,7 @@
 use std::{cmp::Ordering, ops::Range};
 
 use bevy::{
-    asset::{load_internal_asset, Handle, HandleId},
+    asset::{Handle, HandleId},
     core_pipeline::core_3d::Transparent3d,
     ecs::{
         query::ROQueryItem,
@@ -45,7 +45,10 @@ use bevy::{
 };
 use bytemuck::{Pod, Zeroable};
 
-use crate::render::zone_lighting::{SetZoneLightingBindGroup, ZoneLightingUniformMeta};
+use crate::render::{
+    shader_assets::register_shader,
+    zone_lighting::{SetZoneLightingBindGroup, ZoneLightingUniformMeta},
+};
 
 pub const WORLD_UI_SHADER_HANDLE: HandleUntyped =
     HandleUntyped::weak_from_u64(Shader::TYPE_UUID, 0xd5cdda11c713e3a7);
@@ -55,12 +58,7 @@ pub struct WorldUiRenderPlugin;
 
 impl Plugin for WorldUiRenderPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            WORLD_UI_SHADER_HANDLE,
-            "shaders/world_ui.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, WORLD_UI_SHADER_HANDLE);
 
         if let Ok(render_app) = app.get_sub_app_mut(RenderApp) {
             render_app

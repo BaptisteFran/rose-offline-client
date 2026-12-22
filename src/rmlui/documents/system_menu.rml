@@ -1,0 +1,23 @@
+<rml>
+<head>
+  <title>RoseBrowser System Menu</title>
+  <link type="text/rcss" href="system_menu.rcss" />
+</head>
+<body id="system-menu-root" class="progression-root">
+  <div id="system-menu-backdrop"/>
+  <div id="system-menu-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="system-menu-title" class="progression-titlebar">System Menu</div>
+    <button id="system-menu-close" class="progression-button progression-close" aria-label="Close System Menu">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="system-menu-actions" class="progression-scroll">
+      <button id="system-menu-options" class="progression-button system-menu-action"><span>Options</span></button>
+      <button id="system-menu-support" class="progression-button system-menu-action"><span>Support</span></button>
+      <button id="system-menu-character-select" class="progression-button system-menu-action"><span>Character Select</span></button>
+      <button id="system-menu-logout" class="progression-button system-menu-action"><span>Logout</span></button>
+    </div>
+  </div>
+</body>
+</rml>

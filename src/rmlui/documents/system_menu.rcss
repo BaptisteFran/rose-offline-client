@@ -1,0 +1,21 @@
+/* Desktop system.html with the shared Modern and Classic popup chrome. */
+#system-menu-root {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 4;
+}
+#system-menu-backdrop {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: auto;
+}
+#system-menu-window {
+  position: relative; z-index: 1;
+  width: 232px; max-width: 95%; max-height: 95%;
+}
+#system-menu-title { cursor: default; }
+#system-menu-actions { flex: 0 1 auto; }
+.system-menu-action {
+  width: 100%; height: 44px; margin-bottom: 6px;
+  font-size: 15px;
+}
+#system-menu-logout { margin-bottom: 0; }
+.rose-classic .system-menu-action { height: 24px; font-size: 13px; }

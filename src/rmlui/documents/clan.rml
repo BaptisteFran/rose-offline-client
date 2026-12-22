@@ -1,0 +1,108 @@
+<rml>
+<head>
+  <title>Clan</title>
+  <link type="text/rcss" href="clan.rcss" />
+</head>
+<body id="clan-root" class="progression-root">
+  <div id="clan-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="clan-titlebar" class="progression-titlebar"><span>Clan</span></div>
+    <button id="clan-close" class="progression-button progression-close" aria-label="Close Clan">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+
+    <div id="clan-no-clan" class="clan-scroll progression-well progression-scroll progression-hidden">
+      <div class="clan-card">
+        <div class="clan-heading-text">You are not in a clan</div>
+        <div class="clan-muted">Create a clan or accept another player's invitation to join one.</div>
+        <div class="clan-requirements">
+          <div class="clan-caption">Creation requirements</div>
+          <div id="clan-requirement-level" class="clan-requirement"/>
+          <div id="clan-requirement-money" class="clan-requirement"/>
+        </div>
+        <div class="clan-tools">
+          <button id="clan-create" class="progression-button"><span>Create clan</span></button>
+        </div>
+      </div>
+    </div>
+    <div id="clan-loading" class="clan-scroll progression-well progression-scroll progression-hidden">
+      <div class="progression-empty">Waiting for clan information…</div>
+    </div>
+
+    <div id="clan-details" class="progression-viewports progression-hidden">
+      <div id="clan-overview" class="progression-scroll">
+        <div class="clan-identity">
+          <div id="clan-emblem">
+            <div id="clan-emblem-fallback" aria-label="Clan emblem">◆</div>
+            <div id="clan-mark-back" class="clan-mark-art"/><div id="clan-mark-front" class="clan-mark-art"/>
+          </div>
+          <div class="clan-identity-text">
+            <div id="clan-name" class="clan-heading-text"/>
+            <div id="clan-level" class="clan-caption"/>
+            <div id="clan-description" class="clan-muted"/>
+          </div>
+          <div class="clan-tools">
+            <button id="clan-leave" class="progression-button"><span>Leave clan</span></button>
+          </div>
+        </div>
+        <div class="clan-summary">
+          <div class="clan-stat"><div class="clan-caption">Points</div><div id="clan-points"/></div>
+          <div class="clan-stat"><div class="clan-caption">Treasury</div><div id="clan-treasury"/></div>
+          <div class="clan-stat"><div class="clan-caption">Your rank</div><div id="clan-rank"/></div>
+          <div class="clan-stat"><div class="clan-caption">Contribution</div><div id="clan-contribution"/></div>
+        </div>
+      </div>
+      <div class="progression-tabs clan-tabs">
+        <button id="clan-tab-members" class="progression-button progression-tab active"><span>Members</span></button>
+        <button id="clan-tab-skills" class="progression-button progression-tab"><span>Skills</span></button>
+      </div>
+      <div id="clan-members" class="clan-scroll progression-well progression-scroll">
+        <div class="clan-member-tools">
+          <div id="clan-member-count" class="clan-muted"/>
+          <div class="clan-tools">
+            <button id="clan-invite-open" class="progression-button"><span>Invite player</span></button>
+            <button id="clan-refresh" class="progression-button"><span>Refresh</span></button>
+          </div>
+        </div>
+        <div id="clan-member-header" class="clan-row progression-hidden">
+          <div class="clan-member-status">Status</div>
+          <div class="clan-member-name">Name</div>
+          <div class="clan-member-rank">Rank</div>
+          <div class="clan-member-level">Lv.</div>
+          <div class="clan-member-job">Job</div>
+          <div class="clan-member-contribution">Contribution</div>
+          <div class="clan-member-actions">Actions</div>
+        </div>
+        <div id="clan-member-rows"/>
+      </div>
+      <div id="clan-skills" class="clan-scroll progression-well progression-scroll progression-hidden"/>
+    </div>
+
+    <div id="clan-invite-view" class="clan-scroll progression-well progression-scroll progression-hidden">
+      <div class="clan-card">
+        <div class="clan-heading-text">Invite a player</div>
+        <div class="clan-muted">Enter the name of the player to invite:</div>
+        <div id="clan-invite-name"><div id="clan-invite-value" class="clan-muted">Player name</div></div>
+        <div class="clan-tools">
+          <button id="clan-invite-submit" class="progression-button"><span>Invite</span></button>
+          <button id="clan-invite-cancel" class="progression-button"><span>Cancel</span></button>
+        </div>
+      </div>
+    </div>
+    <div id="clan-successor-view" class="progression-viewports progression-hidden">
+      <div id="clan-successors" class="clan-scroll progression-well progression-scroll">
+        <div class="clan-card">
+          <div class="clan-heading-text">Transfer leadership</div>
+          <div class="clan-muted">Choose a successor before leaving the clan.</div>
+          <div id="clan-successor-rows"/>
+        </div>
+      </div>
+      <div class="clan-footer clan-tools">
+        <button id="clan-transfer" class="progression-button disabled"><span>Transfer and leave</span></button>
+        <button id="clan-successor-cancel" class="progression-button"><span>Cancel</span></button>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

@@ -1,0 +1,29 @@
+<rml>
+<head>
+  <title>RoseBrowser Minimap</title>
+  <link type="text/rcss" href="minimap.rcss" />
+</head>
+<body id="rose-minimap">
+  <div id="minimap-frame">
+    <div class="minimap-backdrop" />
+    <div id="minimap-viewport" aria-label="Zone map">
+      <div id="minimap-image" />
+      <div id="minimap-markers" />
+      <div class="minimap-status-layer"><div id="minimap-status" /></div>
+      <div class="minimap-zoom-controls">
+        <div id="minimap-zoom-in" class="minimap-button" role="button" aria-label="Zoom in"><span>+</span></div>
+        <div id="minimap-zoom-out" class="minimap-button" role="button" aria-label="Zoom out"><span>−</span></div>
+      </div>
+    </div>
+    <div class="minimap-rim" />
+    <div class="minimap-north" aria-hidden="true">N<div class="minimap-north-tip" /></div>
+    <div class="minimap-titlebar"><div id="minimap-zone-name" /></div>
+    <div id="minimap-coords" />
+    <div id="minimap-expand" class="minimap-button" role="button" aria-label="Expand map"><div class="minimap-pictogram" /></div>
+    <div id="minimap-close" class="minimap-button" role="button" aria-label="Close expanded map"><span>X</span></div>
+    <div id="minimap-calendar" class="minimap-button" role="button" aria-label="Event calendar"><div class="minimap-pictogram" /></div>
+    <div id="minimap-roulette" class="minimap-button" role="button" aria-label="Daily roulette"><div class="minimap-pictogram" /></div>
+    <div id="minimap-dungeon" class="minimap-button" role="button" aria-label="Dungeon finder"><div class="minimap-pictogram" /></div>
+  </div>
+</body>
+</rml>

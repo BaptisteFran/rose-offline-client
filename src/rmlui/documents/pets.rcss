@@ -1,0 +1,146 @@
+#pets-window { width: 520px; height: 545px; }
+#pets-titlebar > span { pointer-events: none; }
+
+/* The clamped outer frame can round its corners; scrolling stays rectangular. */
+.pets-scroll {
+  display: block;
+  padding: 8px;
+  border-radius: 0;
+  word-break: break-word;
+}
+.pets-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.pets-button, .pets-tab {
+  height: auto;
+  min-height: 25px;
+  max-width: 100%;
+  padding: 3px 8px;
+  line-height: 16px;
+  white-space: normal;
+  word-break: break-word;
+}
+.pets-button > span, .pets-tab > span { min-width: 0; }
+.pets-tab { padding: 3px 4px; }
+.pets-toolbar { flex-shrink: 0; padding: 0 1px 5px; }
+.pets-roster, .pets-collection-tabs { gap: 2px; }
+.pets-roster .pets-tab { flex: 1 1 20%; }
+.pets-note { color: #bbd0c8; font-size: 12px; line-height: 16px; }
+.pets-notice { margin-bottom: 6px; }
+#pets-notice { flex: 0 1 auto; max-height: 36px; padding: 1px 5px; word-break: break-word; }
+.pets-error { color: #ffc0a7; }
+
+.pets-summary { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.pets-identity { flex: 1 1 0px; min-width: 0; }
+#pets-name { color: #ffd682; font-size: 17px; font-weight: bold; line-height: 21px; }
+#pets-state { margin-top: 2px; }
+#pets-state.pets-with-owner { color: #b6e3ba; }
+
+/* Static portrait badge; pet models and their equipment still render in the world. */
+#pets-portrait {
+  position: relative;
+  flex: 0 0 52px;
+  box-sizing: border-box;
+  height: 52px;
+  border: 1px #dfce9b94;
+  border-radius: 6px;
+  background-color: #153d41;
+  decorator: vertical-gradient(#427367 #153d41);
+  pointer-events: none;
+}
+.pets-toe, .pets-paw-pad { position: absolute; background-color: #dfce9b; pointer-events: none; }
+.pets-cheerful .pets-toe, .pets-cheerful .pets-paw-pad { background-color: #ffda84; }
+.pets-grumpy .pets-toe, .pets-grumpy .pets-paw-pad { background-color: #9db1ab; }
+.pets-toe { width: 8px; height: 11px; border-radius: 5px; }
+.pets-toe-left { top: 20px; left: 7px; transform: rotate(-24deg); }
+.pets-toe-right { top: 20px; right: 7px; transform: rotate(24deg); }
+.pets-toe-inner-left { top: 12px; left: 16px; transform: rotate(-10deg); }
+.pets-toe-inner-right { top: 12px; right: 16px; transform: rotate(10deg); }
+.pets-paw-pad { top: 28px; left: 14px; width: 22px; height: 14px; border-radius: 12px 12px 7px 7px; }
+
+.pets-stat { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 18px; }
+.pets-stat > span:first-child { flex: 0 0 54px; color: #dfce9b; }
+#pets-hearts { display: flex; gap: 3px; color: #8d9996; }
+#pets-hearts .pets-heart-full { color: #f5a4a8; }
+.pets-meter { flex: 1 1 68px; min-width: 0; height: 8px; border: 1px #dfce9b61; background-color: #041e24; }
+.pets-meter > div { width: 0; height: 100%; }
+#pets-mood-fill { background-color: #75b58e; }
+#pets-tension-fill { background-color: #ce9677; }
+.pets-travel { margin: 4px 0; column-gap: 12px; color: #bbd0c8; font-size: 12px; }
+.pets-travel span { color: #f5edda; }
+.pets-status-row > div { flex: 1 1 100px; min-width: 0; }
+#pets-active-actions, .pets-care { margin-top: 5px; }
+.pets-care > .pets-note { flex: 1 1 150px; }
+#pets-explore-hint { margin-top: 3px; }
+
+.pets-section-heading { margin-top: 8px; padding-top: 5px; border-top: 1px #dfce9b47; }
+.pets-section-title { flex: 1 1 105px; font-weight: bold; color: #dfce9b; }
+.pets-equipment { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0 8px; }
+.pets-gear {
+  flex: 1 1 85px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px #dfce9b47;
+  background-color: #031d2355;
+  text-align: center;
+}
+.pets-gear > .pets-note { max-width: 100%; }
+.pets-gear-label { color: #dfce9b; }
+.pets-gear-slot { cursor: default; }
+.pets-gear-slot .progression-art-fallback { border-radius: 4px; }
+#pets-collection { padding: 5px; border: 1px #dfce9b47; background-color: #031d2355; }
+#pets-collection > .pets-button, #pets-collection > .pets-flow { margin: 4px 0; }
+.pets-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 2px;
+  border-bottom: 1px #dfce9b38;
+}
+.pets-row-text { flex: 1 1 125px; min-width: 0; }
+.pets-row-title { color: #ffd682; }
+.pets-row-button { flex: 0 0 auto; align-self: center; }
+
+.pets-mode-title { margin-bottom: 5px; color: #ffd682; font-size: 15px; line-height: 19px; word-break: break-word; }
+#pets-picker-title { flex-shrink: 0; padding: 0 4px; }
+.pets-source { justify-content: flex-start; width: 100%; margin-top: 4px; text-align: left; }
+.pets-footer { justify-content: flex-end; flex-shrink: 0; padding-top: 5px; }
+#pets-confirm-error { margin-top: 6px; }
+#pets-name-row { flex-shrink: 0; padding: 5px 0 0; }
+#pets-name-editor {
+  flex: 1 1 100px;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px #dfce9b94;
+  border-radius: 0;
+  background-color: #031d23cc;
+  line-height: 26px;
+  cursor: text;
+}
+#pets-name-editor.pets-focused { border-color: #dfce9b; }
+#pets-name-value { pointer-events: none; white-space: nowrap; }
+
+.rose-classic .pets-note, .rose-classic .pets-travel { color: #bebebe; }
+.rose-classic .pets-error { color: #ffc0a7; }
+.rose-classic .pets-stat > span:first-child, .rose-classic .pets-travel span { color: white; }
+.rose-classic .pets-gear, .rose-classic #pets-collection, .rose-classic #pets-name-editor,
+.rose-classic #pets-portrait {
+  border-color: #777;
+  background-color: #28282866;
+  decorator: none;
+}
+.rose-classic .pets-section-heading, .rose-classic .pets-row, .rose-classic .pets-meter { border-color: #777; }
+.rose-classic .pets-meter { background-color: #14141480; }
+.rose-classic #pets-name-editor.pets-focused { border-color: #ccc; }
+
+@media (max-height: 320px) {
+  #pets-titlebar { height: 36px; margin-bottom: 5px; padding-top: 7px; padding-bottom: 5px; }
+  #pets-close { width: 32px; height: 32px; }
+  #pets-close .progression-close-face { top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 11px; }
+}

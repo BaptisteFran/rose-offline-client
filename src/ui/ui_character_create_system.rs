@@ -288,7 +288,6 @@ pub fn ui_character_create_system(
                 face: CREATE_CHARACTER_FACE_LIST[ui_state.face_index],
                 name: ui_state.name.clone(),
                 start_point: ui_state.startpos_index as i32,
-                hair_color: 1,
                 weapon_type: 0,
             })
             .ok();

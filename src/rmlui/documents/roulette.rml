@@ -1,0 +1,49 @@
+<rml>
+<head>
+  <title>Daily Roulette</title>
+  <link type="text/rcss" href="roulette.rcss" />
+</head>
+<body id="roulette-root" class="progression-root">
+  <div id="roulette-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="roulette-titlebar" class="progression-titlebar"><span id="roulette-title"/></div>
+    <button id="roulette-close" class="progression-button progression-close" aria-label="Close Daily Roulette">
+      <span class="progression-close-face"/><span id="roulette-close-label" class="progression-button-label"/>
+    </button>
+    <div id="roulette-scroll" class="progression-well progression-scroll">
+      <div class="roulette-cabinet">
+        <div id="roulette-marquee"/>
+        <div class="roulette-reels">
+          <div id="roulette-reel-0" class="roulette-reel">
+            <div class="roulette-reel-view"><div id="roulette-strip-0" class="roulette-strip"/></div>
+          </div>
+          <div id="roulette-reel-1" class="roulette-reel">
+            <div class="roulette-reel-view"><div id="roulette-strip-1" class="roulette-strip"/></div>
+          </div>
+          <div id="roulette-reel-2" class="roulette-reel">
+            <div class="roulette-reel-view"><div id="roulette-strip-2" class="roulette-strip"/></div>
+          </div>
+          <div id="roulette-reel-3" class="roulette-reel">
+            <div class="roulette-reel-view"><div id="roulette-strip-3" class="roulette-strip"/></div>
+          </div>
+          <div class="roulette-payline"/>
+        </div>
+        <div id="roulette-result" class="progression-hidden"/>
+        <div id="roulette-balance" class="progression-hidden"/>
+      </div>
+      <div class="roulette-actions">
+        <button id="roulette-spin" class="progression-button disabled"><span id="roulette-spin-label"/></button>
+        <button id="roulette-refresh" class="progression-button"><span id="roulette-refresh-label"/></button>
+      </div>
+      <div id="roulette-status" class="progression-hidden"/>
+      <div id="roulette-notice" class="progression-hidden"/>
+      <div id="roulette-paytable" class="progression-hidden">
+        <div id="roulette-paytable-title"/>
+        <div id="roulette-prizes"/>
+        <div id="roulette-union-note" class="progression-hidden"/>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

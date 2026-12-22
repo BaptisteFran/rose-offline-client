@@ -1,0 +1,219 @@
+/* Shared content styles for the four host-positioned Artisan windows. */
+#artisan-titlebar { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#artisan-title { pointer-events: none; }
+.artisan-view { padding: 5px; gap: 4px; }
+
+.artisan-toolbar, .artisan-field-row, .artisan-actions, .artisan-item-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.artisan-toolbar .progression-button, .artisan-actions .progression-button { padding: 0 8px; }
+.artisan-toolbar .progression-button { height: 24px; }
+.artisan-actions { flex-wrap: wrap; gap: 4px; }
+.artisan-actions .progression-button { flex: 1 1 auto; height: 26px; }
+.artisan-craft-actions { flex-wrap: nowrap; }
+.artisan-inventory-row .artisan-hint { flex: 1 1 0px; min-width: 0; }
+#artisan-inventory { flex-shrink: 0; border-color: #dfce9bba; }
+
+.artisan-section-label, .artisan-hint, .artisan-note, .artisan-empty {
+  color: #bbd0c8;
+  word-break: break-word;
+}
+.artisan-section-label, .artisan-hint, .artisan-empty { font-size: 11px; line-height: 13px; }
+.artisan-section-label { flex-shrink: 0; letter-spacing: .5px; color: #dfce9b; }
+.artisan-note, .artisan-cost { font-size: 12px; line-height: 15px; word-break: break-word; }
+.artisan-note-scroll { flex: 0 1 auto; max-height: 36px; }
+.artisan-note-scroll:empty, .artisan-recipe-stats > div:empty,
+#artisan-craft-cost:empty, #artisan-disassemble-preview-label:empty { display: none; }
+.artisan-empty { padding: 8px; }
+
+.artisan-inscribe-footer #artisan-inscribe-cost { flex: 1 1 0px; min-width: 0; }
+#artisan-blank-count { flex-shrink: 0; margin-left: auto; white-space: nowrap; }
+#artisan-disassemble-preview-label { padding: 4px 6px; }
+
+#artisan-shop-fields { display: flex; flex: 0 0 auto; flex-direction: column; gap: 4px; }
+.artisan-shop-label { flex: 0 0 90px; }
+.artisan-field {
+  box-sizing: border-box;
+  flex: 1 1 0px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px #dfce9b94;
+  border-radius: 4px;
+  background-color: #041e24cc;
+  line-height: 22px;
+  cursor: text;
+}
+.artisan-field:hover { border-color: #dfce9b; }
+.artisan-field.disabled { border-color: #bbd0c84d; color: #bbd0c899; cursor: default; }
+.artisan-field-value { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.artisan-field-value.editing { visibility: hidden; }
+
+.artisan-list, .artisan-detail { min-width: 0; border: 1px #dfce9b47; background-color: #041e248c; }
+.artisan-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 24px;
+  gap: 6px;
+  padding: 3px 6px;
+  border-left: 2px transparent;
+  border-bottom: 1px #dfce9b29;
+  color: #f5edda;
+  font-size: 12px;
+  line-height: 15px;
+  text-align: left;
+  tab-index: auto;
+  cursor: pointer;
+}
+.artisan-row > span { pointer-events: none; }
+.artisan-row-icon {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  z-index: auto;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: 1px #dfce9b47;
+  background-color: #08272e;
+}
+.artisan-row-label { flex: 1 1 0px; min-width: 0; word-break: break-word; }
+.artisan-row:hover, .artisan-row:focus { background-color: #2f6f6775; border-left-color: #dfce9b94; }
+.artisan-row.active { background-color: #ffc86433; border-left-color: #dfce9b; color: #ffe696; }
+.artisan-row.disabled { background-color: #08272e66; color: #bbd0c899; cursor: default; tab-index: none; }
+.artisan-row.disabled:hover, .artisan-row.disabled:focus { border-left-color: transparent; }
+.artisan-row.active.disabled { border-left-color: #dfce9b94; }
+.artisan-row.disabled .slot-icon { image-color: #ffffff99; }
+
+.artisan-craft-columns { display: flex; flex: 1 1 0px; min-height: 0; gap: 5px; }
+#artisan-recipe-list { flex: 4 1 0px; }
+#artisan-craft-detail { flex: 6 1 0px; padding: 5px; }
+.artisan-item-row { margin: 3px 0; }
+.artisan-item-slot { cursor: default; }
+.artisan-item-name { flex: 1 1 0px; min-width: 0; color: #ffe696; word-break: break-word; }
+.artisan-recipe-stats { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px; }
+.artisan-cost { color: #ffe696; }
+#artisan-materials { margin-top: 6px; }
+.artisan-material { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.artisan-material-info { flex: 1 1 0px; min-width: 0; }
+.artisan-material-name { font-size: 11px; line-height: 13px; word-break: break-word; }
+.artisan-material.dungeon-material .artisan-material-name,
+.artisan-material-name.dungeon-material { color: #c8a0ff; }
+.artisan-drop-slot:hover { border-color: #dfce9b; }
+.artisan-drop-slot.unstaged .slot-icon { image-color: #ffffff70; }
+.artisan-drop-slot.disabled { border-color: #777; cursor: default; }
+.artisan-drop-slot.drop-active, .artisan-material.drop-active .artisan-drop-slot {
+  border-color: #84e4cf;
+  background-color: #24736dd9;
+}
+.artisan-mat-track { height: 4px; margin: 2px 0 3px; overflow: hidden; background-color: #ffffff26; }
+.artisan-mat-fill { width: 0%; height: 100%; background-color: #78c878; }
+
+.artisan-select-wrap { position: relative; flex: 1 1 0px; min-width: 0; }
+.artisan-select-wrap select {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 24px;
+  border: 1px #dfce9b94;
+  border-radius: 4px;
+  background-color: #142f35;
+  color: #f5edda;
+  font-size: 12px;
+  line-height: 15px;
+  cursor: pointer;
+}
+.artisan-select-wrap select:hover, .artisan-select-wrap select:focus { border-color: #dfce9b; }
+.artisan-select-wrap select:disabled, .artisan-select-wrap select.disabled { color: #bbd0c899; border-color: #bbd0c84d; cursor: default; }
+.artisan-select-wrap selectvalue { margin-right: 21px; padding: 0 5px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
+.artisan-select-wrap selectarrow {
+  box-sizing: border-box;
+  width: 20px;
+  height: 22px;
+  border-left: 1px #dfce9b47;
+  decorator: vertical-gradient(#337f78 #124d50);
+}
+.artisan-select-wrap selectarrow:checked, .artisan-select-wrap select:hover selectarrow { decorator: vertical-gradient(#52988c #266968); }
+.artisan-select-chevron {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 20px;
+  color: #dfce9b;
+  line-height: 22px;
+  text-align: center;
+  pointer-events: none;
+}
+.artisan-select-wrap selectbox {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 86px;
+  overflow-x: hidden;
+  border: 1px #dfce9b94;
+  background-color: #0c3036;
+}
+.artisan-select-wrap option { padding: 3px 5px; word-break: break-word; cursor: pointer; }
+.artisan-select-wrap option:checked { background-color: #225855; color: #ffe696; }
+.artisan-select-wrap option:hover { background-color: #337f78; }
+.artisan-select-wrap scrollbarvertical { width: 6px; background-color: #041e24; }
+.artisan-select-wrap scrollbarvertical sliderbar { background-color: #dfce9b8c; }
+
+#artisan-progress, #artisan-status {
+  padding: 3px 6px;
+  border-left: 2px #dfce9b94;
+  background-color: #08272ef2;
+  color: #ffce99;
+  font-size: 12px;
+  line-height: 15px;
+  word-break: break-word;
+}
+#artisan-progress { flex: 1 1 144px; min-width: 0; border-left-color: #ffc864; color: #ffe696; }
+#artisan-status { margin-top: 4px; }
+
+@media (max-height: 380px) {
+  #artisan-titlebar { height: 34px; margin-bottom: 4px; padding: 5px 42px 5px 11px; }
+  #artisan-close { width: 30px; height: 30px; }
+  #artisan-close .progression-close-face { top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 10px; }
+  .artisan-view { gap: 3px; }
+  .artisan-note-scroll { max-height: 30px; }
+  #artisan-shop-fields .artisan-hint { display: none; }
+}
+
+/* Classic chrome comes from classic.rcss; only the Artisan content needs overrides. */
+.rose-classic .artisan-section-label, .rose-classic .artisan-hint,
+.rose-classic .artisan-note, .rose-classic .artisan-empty { color: #ddd; }
+.rose-classic .artisan-list, .rose-classic .artisan-detail { border-color: #777; background-color: #14141466; }
+.rose-classic .artisan-field, .rose-classic .artisan-select-wrap select, .rose-classic .artisan-select-wrap selectbox {
+  border-color: #777;
+  color: white;
+  background-color: #2b2b2b;
+}
+.rose-classic .artisan-field:hover, .rose-classic .artisan-select-wrap select:hover,
+.rose-classic .artisan-select-wrap select:focus { border-color: #aaa; }
+.rose-classic .artisan-field.disabled, .rose-classic .artisan-select-wrap select:disabled,
+.rose-classic .artisan-select-wrap select.disabled { border-color: #666; color: #bebebe; }
+.rose-classic .artisan-select-chevron { color: #eee; }
+.rose-classic .artisan-select-wrap selectarrow { border-color: #777; decorator: vertical-gradient(#787878 #3c3c3c); }
+.rose-classic .artisan-select-wrap selectarrow:checked,
+.rose-classic .artisan-select-wrap select:hover selectarrow { decorator: vertical-gradient(#a0a0a0 #646464); }
+.rose-classic .artisan-select-wrap option:checked, .rose-classic .artisan-select-wrap option:hover { background-color: #692814; }
+.rose-classic .artisan-select-wrap scrollbarvertical { background-color: #141414; }
+.rose-classic .artisan-select-wrap scrollbarvertical sliderbar { background-color: #aaaaaa99; }
+.rose-classic #artisan-inventory { border-color: #aaa; }
+.rose-classic .artisan-row { color: white; border-bottom-color: #ffffff26; }
+.rose-classic .artisan-row-icon { border-color: #777; background-color: #282828; }
+.rose-classic .artisan-row:hover, .rose-classic .artisan-row:focus { background-color: #ffffff14; border-left-color: #aaa; }
+.rose-classic .artisan-row.active { background-color: #ffc86433; border-left-color: #d27869; color: #ffe696; }
+.rose-classic .artisan-row.disabled { background-color: #282828a6; color: #bebebe; }
+.rose-classic .artisan-row.disabled:hover, .rose-classic .artisan-row.disabled:focus { border-left-color: transparent; }
+.rose-classic .artisan-row.active.disabled { border-left-color: #d27869; }
+.rose-classic #artisan-progress, .rose-classic #artisan-status { background-color: #282828a6; }
+.rose-classic #artisan-status { border-left-color: #aaa; }

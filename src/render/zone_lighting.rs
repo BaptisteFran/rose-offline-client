@@ -1,5 +1,4 @@
 use bevy::{
-    asset::load_internal_asset,
     ecs::{
         query::ROQueryItem,
         system::{lifetimeless::SRes, SystemParamItem},
@@ -25,6 +24,8 @@ use bevy::{
     },
 };
 
+use super::shader_assets::register_shader;
+
 pub const ZONE_LIGHTING_SHADER_HANDLE: HandleUntyped =
     HandleUntyped::weak_from_u64(Shader::TYPE_UUID, 0x444949d32b35d5d9);
 
@@ -42,12 +43,7 @@ pub struct ZoneLightingPlugin;
 
 impl Plugin for ZoneLightingPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            ZONE_LIGHTING_SHADER_HANDLE,
-            "shaders/zone_lighting.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, ZONE_LIGHTING_SHADER_HANDLE);
 
         app.register_type::<ZoneLighting>()
             .init_resource::<ZoneLighting>();

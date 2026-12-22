@@ -1,0 +1,873 @@
+[
+  {
+    "id": "first-steps",
+    "category": "Getting Started",
+    "title": "Welcome! Take your first steps",
+    "prompt": "world.joined",
+    "maxLevel": 5,
+    "steps": [
+      {
+        "text": "I’m Arua’s Fairy! Click or tap the ground to move. You can also use WASD or the touch move stick, if enabled. Try moving a few steps.",
+        "goal": "world.moved"
+      },
+      {
+        "text": "Talk to a nearby NPC by clicking or tapping them. If your first click only selects them, click again to start the conversation. On Birth Island, look for the Fairy of Arua to start your training.",
+        "goal": "open:npcchat"
+      },
+      {
+        "text": "Choose a reply in the conversation to continue. You can find me again under Menu → Help → Fairy Tutorials."
+      }
+    ]
+  },
+  {
+    "id": "hunt-and-pick-up",
+    "category": "Getting Started",
+    "title": "Fight monsters and collect loot",
+    "prompt": "combat.engaged",
+    "steps": [
+      {
+        "text": "Select a living monster near your level. On a keyboard, T selects a nearby monster; Ctrl+click (Cmd+click on Mac) selects without attacking.",
+        "goal": "combat.target"
+      },
+      {
+        "text": "Click or tap the selected monster, or press the Attack button on touch. Let your character get into range and swing. Targeting and attacking can take one or two clicks, depending on Options.",
+        "goal": "combat.engaged"
+      },
+      {
+        "text": "When an item or Zulie drops, click or tap it to pick it up. You can also use Pick Up from Skills → Basic. Press Alt (Option on Mac) to show ground-item names, and tap Ctrl to hide them again."
+      }
+    ]
+  },
+  {
+    "id": "using-the-map",
+    "category": "Getting Started",
+    "title": "Find your way with the map",
+    "prompt": "world.moved",
+    "maxLevel": 15,
+    "steps": [
+      {
+        "text": "Open Map from the menu, press M, or expand the minimap on touch.",
+        "panel": "minimap"
+      },
+      {
+        "text": "Use the zoom buttons to see more of the area and drag to pan. Look for NPCs and quest markers. The buttons by the minimap also open the Event Calendar, Daily Roulette and Dungeon Finder."
+      },
+      {
+        "text": "Walk into a warp gate to travel to the next area. Some destinations are reached through an NPC conversation instead; check the destination and fee before choosing to travel."
+      }
+    ]
+  },
+  {
+    "id": "track-a-quest",
+    "category": "Quests & Progression",
+    "title": "Accept and track a quest",
+    "prompt": "quest.active",
+    "steps": [
+      {
+        "text": "Speak to an NPC offering a quest and choose the reply that accepts it. Open Quests (L) to see your active quests.",
+        "panel": "questList"
+      },
+      {
+        "text": "Select an active quest and tick the checkbox beside its name to pin it to the Quest Tracker. If you have no quest yet, accept one first or skip this step.",
+        "panel": "questList",
+        "goal": "quest.tracked"
+      },
+      {
+        "text": "Click or tap a tracked quest to reopen its details. Read both the objective and where to turn it in; reaching the target count does not collect the reward by itself."
+      }
+    ]
+  },
+  {
+    "id": "equip-gear",
+    "category": "Getting Started",
+    "title": "Equip gear and use items",
+    "prompt": "open:inventory",
+    "steps": [
+      {
+        "text": "Open Inventory (I). Under Avatar, check Equipment, Consume and Material. Quest items are shown separately in Quests.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Check the requirements on a piece of gear before equipping it. Double-click it, drag it to its equipment slot, or tap it and choose Equip."
+      },
+      {
+        "text": "For potions and other consumables, switch to Consume and double-click the item or tap it and choose Use. Check your weight in Inventory: carrying too much can force you to walk."
+      }
+    ]
+  },
+  {
+    "id": "stats-and-exp",
+    "category": "Quests & Progression",
+    "title": "Spend stat points and manage EXP",
+    "prompt": "stats.available",
+    "steps": [
+      {
+        "text": "Open Character (C) and look for the stat points beside your basic stats.",
+        "panel": "character"
+      },
+      {
+        "text": "The + buttons spend points. Read the stats and your gear requirements before choosing what to raise. Cornell in Zant can explain your stat reset options."
+      },
+      {
+        "text": "To stay at your current level, use Pause EXP gain below the EXP bar. Uncheck it to gain EXP again. This setting also resets when you log out."
+      }
+    ]
+  },
+  {
+    "id": "quickbar",
+    "category": "Getting Started",
+    "title": "Put skills and items on the quickbar",
+    "prompt": "open:skillList",
+    "steps": [
+      {
+        "text": "Open Skills (K). Basic contains commands such as Sit and Pick Up; your learned job skills are under Job.",
+        "panel": "skillList"
+      },
+      {
+        "text": "Drag a skill from Skills, or a usable item from Inventory, to an empty quickbar slot. Check Options → Gameplay if your quickbar is hidden.",
+        "goal": "hotbar.assigned"
+      },
+      {
+        "text": "Close the source window. Use the key printed on the slot or tap it directly. The second quickbar uses F1–F12 and can be enabled in Options. On touch, use the page control to reach other slots."
+      }
+    ]
+  },
+  {
+    "id": "learn-skills",
+    "category": "Quests & Progression",
+    "title": "Plan your skills in the Skill Tree",
+    "prompt": "job.hasClass",
+    "steps": [
+      {
+        "text": "After choosing your first job, open Skill Tree with the button in Skills. Select a skill to check what it does and what you need before learning it.",
+        "panel": "skillTree"
+      },
+      {
+        "text": "Look for level, job, and earlier skill requirements. Check how many skill points you have before choosing what to learn or level up."
+      },
+      {
+        "text": "Passive skills apply on their own. Active skills can be assigned to the quickbar once you learn them; check weapon requirements and MP costs before using them."
+      }
+    ]
+  },
+  {
+    "id": "job-quests",
+    "category": "Quests & Progression",
+    "title": "Find your first and second job quests",
+    "prompt": "job.firstAvailable",
+    "steps": [
+      {
+        "text": "At level 10, bring your identification papers to Warren in Zant to ask about changing from Visitor to Soldier, Muse, Hawker, or Dealer. Read the quest and talk to the NPC it sends you to."
+      },
+      {
+        "text": "For your second job, ask Darren in Junon Polis about the job-change tests once you meet the requirements."
+      },
+      {
+        "text": "Open Quests to follow the current test objective or see who takes the completed quest.",
+        "panel": "questList"
+      }
+    ]
+  },
+  {
+    "id": "camera-and-controls",
+    "category": "Interface",
+    "title": "Set up your camera and controls",
+    "steps": [
+      {
+        "text": "On a mouse, hold right-click and drag to rotate, or scroll to zoom. On touch, drag the world to rotate or pinch to zoom."
+      },
+      {
+        "text": "Open Options → Gameplay. You can enable or disable click-to-move, WASD, and the touch stick. Turn off 1 click = target + attack if you prefer the first click to select only.",
+        "panel": "settings"
+      },
+      {
+        "text": "In Options you can also change the UI theme, adjust graphics and sound, or show and hide HUD elements such as the second quickbar and Quest Tracker."
+      }
+    ]
+  },
+  {
+    "id": "recover-and-revive",
+    "category": "Getting Started",
+    "title": "Recover HP and MP and return after defeat",
+    "prompt": "open:revive",
+    "steps": [
+      {
+        "text": "Keep an eye on your HP and MP bars. Use an appropriate potion from Consume, or use Sit under Skills → Basic to rest in a safe spot.",
+        "panel": "skillList"
+      },
+      {
+        "text": "If you are defeated in the world, the revival window offers Save Town or Current Field. Read the choices before reviving. A dungeon can have its own rules."
+      },
+      {
+        "text": "In town, ask an NPC offering a save point to set it for you. This changes where Save Town takes you."
+      }
+    ]
+  },
+  {
+    "id": "costumes",
+    "category": "Equipment",
+    "title": "Change your look with costumes",
+    "steps": [
+      {
+        "text": "Open Inventory and switch to Costume. These slots are separate from Avatar combat gear.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Equip a compatible piece in the matching costume slot to change what other players see without changing your combat stats. Clear the slot to show your normal equipment again."
+      }
+    ]
+  },
+  {
+    "id": "aruas-blessing",
+    "category": "Quests & Progression",
+    "title": "Recognise Arua’s blessing",
+    "prompt": "fairy.blessed",
+    "steps": [
+      {
+        "text": "A fairy following a character can be a blessing from Arua. It temporarily boosts maximum HP and MP, attack, defence, critical, and movement speed."
+      },
+      {
+        "text": "The blessing is separate from pets, and reading Fairy Tutorials does not grant or spend it."
+      }
+    ]
+  },
+  {
+    "id": "npc-shops",
+    "category": "Shops and Storage",
+    "title": "Buy and sell at NPC shops",
+    "prompt": "open:npcstore",
+    "steps": [
+      {
+        "text": "Talk to a merchant, such as Raffle in Zant, and ask to see their goods. If a quest greeting hides the shop option, look for Other topics.",
+        "goal": "open:npcstore"
+      },
+      {
+        "text": "Browse the Store tabs. Drag goods into the buy cart and pick a quantity if asked. Review the total; Clear empties the buy cart."
+      },
+      {
+        "text": "Open Inventory. To sell an item, drag it to the sell area and review what the shop offers. Only choose Buy or Sell if you want to make the transaction.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Most NPC shops use Zulie. Union shops charge Union Points for purchases instead."
+      }
+    ]
+  },
+  {
+    "id": "bank-storage",
+    "category": "Shops and Storage",
+    "title": "Use the bank",
+    "prompt": "open:bank",
+    "steps": [
+      {
+        "text": "Talk to a storage keeper, such as Crow in Zant, and ask to use My Storage.",
+        "goal": "open:bank"
+      },
+      {
+        "text": "Open Inventory to see what you can store. When you want to move items, drag between Inventory and Storage. Depositing an item charges a Zulie fee.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Use Deposit or Withdraw beneath Storage zulies to move money. Storage is shared by characters on the same account."
+      }
+    ]
+  },
+  {
+    "id": "repair-equipment",
+    "category": "Equipment",
+    "title": "Check wear and repair equipment",
+    "steps": [
+      {
+        "text": "Hover over a weapon in Inventory, or tap it on touch. Life Span is remaining condition; Durability is a separate stat. At 0% Life Span the weapon cannot be used to attack.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Start a conversation with an NPC who repairs gear, such as Raffle in Zant.",
+        "goal": "open:npcchat"
+      },
+      {
+        "text": "Ask to repair your equipment, then click or tap a damaged piece in Inventory. Review the Zulie fee; choose No if you are just checking the price."
+      },
+      {
+        "text": "A Repair Tool also restores Life Span. If you use one, selecting a damaged piece consumes the tool without confirmation."
+      }
+    ]
+  },
+  {
+    "id": "appraise-equipment",
+    "category": "Equipment",
+    "title": "Reveal a hidden bonus with appraisal",
+    "steps": [
+      {
+        "text": "Hold the right mouse button over a gear icon in Inventory, or tap it on touch. Look for Unidentified: appraisal reveals that piece’s hidden bonus.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Talk to an NPC who identifies gear, such as Mina in Zant.",
+        "goal": "open:npcchat"
+      },
+      {
+        "text": "Ask to identify your item, then click or tap the Unidentified piece in Inventory. Review the Zulie fee before you decide whether to confirm."
+      }
+    ]
+  },
+  {
+    "id": "socket-gems",
+    "category": "Equipment",
+    "title": "Read sockets and insert gems",
+    "steps": [
+      {
+        "text": "Open Inventory on Avatar. A little hole on a gear icon marks an empty socket. If it shows a gem icon instead, the socket is filled.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Check the cut gem’s bonuses first. To add them, equip gear with an empty socket and drag the gem from Material onto the equipped gear icon."
+      },
+      {
+        "text": "Dropping the gem in inserts it immediately. To take it out later, use Extract Gem in Disassemble; the recovered gem may lose a grade."
+      }
+    ]
+  },
+  {
+    "id": "refine-equipment",
+    "category": "Equipment",
+    "title": "Refine equipment",
+    "prompt": "open:refine",
+    "steps": [
+      {
+        "text": "Ask a refining NPC to upgrade an item, or use Item Refining under Skills > Job > Actives if you know it. Both open Refine Equipment.",
+        "goal": "open:refine"
+      },
+      {
+        "text": "Drag unequipped gear into the Equipment slot to see the next grade’s recipe. Drag matching stacks into Refining materials.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Check Cost and the Chance estimate. The NPC cost is in Zuly; the skill uses MP. Refine spends materials even if it fails, and failure can lower grade or Durability."
+      }
+    ]
+  },
+  {
+    "id": "extract-gems-and-disassemble",
+    "category": "Equipment",
+    "title": "Extract gems or disassemble gear",
+    "prompt": "open:disassemble",
+    "steps": [
+      {
+        "text": "Ask an NPC who offers disassembly, or use Item Disassembly under Skills > Job > Actives if you know it.",
+        "goal": "open:disassemble"
+      },
+      {
+        "text": "Drag an unequipped item from Inventory into Disassemble to inspect the preview. NPC attempts use Zulie; the skill uses MP.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Extract Gem leaves the gear intact and empties the socket. The gem may come back at the same grade or one grade lower. A grade 1 gem may be lost."
+      },
+      {
+        "text": "Disassemble destroys the gear and may return some of the listed materials. After extraction, stage the gear again only if you mean to break it down."
+      }
+    ]
+  },
+  {
+    "id": "craft-items",
+    "category": "Professions",
+    "title": "Craft new items",
+    "prompt": "open:craft",
+    "steps": [
+      {
+        "text": "Use a learned crafting skill such as Gem Cutting under Skills > Job > Actives, or interact with a player’s open craft shop.",
+        "goal": "open:craft"
+      },
+      {
+        "text": "In Crafting, choose a Type and select a recipe. Drag matching stacks into Materials, including any dungeon component the recipe lists.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Check Success before choosing Begin Crafting. Your own skill uses MP; a craft shop charges Zuly per attempt and uses the shopkeeper’s skill and stats."
+      },
+      {
+        "text": "An attempt can spend the materials and still fail. NPC crafting services such as refining and disassembly work on gear you already have."
+      }
+    ]
+  },
+  {
+    "id": "craft-shop-setup",
+    "category": "Professions",
+    "title": "Set up a craft shop",
+    "prompt": "open:craftshop",
+    "steps": [
+      {
+        "text": "If you know Craft Vending, use it under Skills > Job > Actives to open your Craft Shop setup without listing a service yet.",
+        "goal": "open:craftshop"
+      },
+      {
+        "text": "Enter a Title and Price per craft in Zuly. Pick which of your learned crafts to offer. Your Craft Vending level limits how many you can list."
+      },
+      {
+        "text": "Only use Open Shop when you want to offer the service. Customers bring their own materials and pay per attempt, even if crafting fails."
+      }
+    ]
+  },
+  {
+    "id": "write-buff-scrolls",
+    "category": "Professions",
+    "title": "Write and use buff scrolls",
+    "prompt": "open:inscribescroll",
+    "steps": [
+      {
+        "text": "Double-click a Blank Scroll in Inventory, or tap it and choose Use. Write a Buff Scroll opens without spending the blank.",
+        "goal": "open:inscribescroll"
+      },
+      {
+        "text": "Merchants such as Tryteh in Zant sell Blank Scrolls. The writing window lists only compatible Muse and Cleric buffs that you already know."
+      },
+      {
+        "text": "Choose a listed buff and check its MP cost. Write spends MP and one Blank Scroll. A finished scroll casts its buff once when used."
+      }
+    ]
+  },
+  {
+    "id": "player-trade",
+    "category": "Player Trading",
+    "title": "Trade directly with another player",
+    "prompt": "open:trade",
+    "steps": [
+      {
+        "text": "With a willing player nearby, select them and use Trade under Skills > Basic. The trade window opens when they accept.",
+        "goal": "open:trade"
+      },
+      {
+        "text": "Open Inventory. To make an offer, drag tradeable items into Your items, choose quantities if asked, and enter any money under Your zulies.",
+        "panel": "inventory"
+      },
+      {
+        "text": "Check the player name, offered items, quantities and Zulie. Both players choose Ready and then Confirm to finish. Use Cancel if anything is wrong."
+      }
+    ]
+  },
+  {
+    "id": "browse-personal-store",
+    "category": "Player Trading",
+    "title": "Browse a personal store",
+    "prompt": "open:personalstore",
+    "steps": [
+      {
+        "text": "Click or tap a player running a personal store to browse it. If the first click only selects them, click again.",
+        "goal": "open:personalstore"
+      },
+      {
+        "text": "Sell lists what the vendor sells. Double-click a listing or drag it to Inventory to review the purchase before confirming."
+      },
+      {
+        "text": "Buy lists what the vendor wants. Drag a matching item from Inventory onto that tab to review a sale. Check the quantity and Zulie total before confirming.",
+        "panel": "inventory"
+      }
+    ]
+  },
+  {
+    "id": "personal-store-setup",
+    "category": "Player Trading",
+    "title": "Set up a personal store",
+    "prompt": "open:personalstoreSetup",
+    "steps": [
+      {
+        "text": "Use Vending under Skills > Basic to open your Personal Store setup. Opening setup does not put your listings live.",
+        "goal": "open:personalstoreSetup"
+      },
+      {
+        "text": "Give the store a title. On Sell, drag in gear or other tradeable items you want to list, then set the unit price in Zulie and the quantity.",
+        "panel": "inventory"
+      },
+      {
+        "text": "On Buy, drag in an item you own as a sample to add a wishlist entry. Set how many you want and what you will pay per item."
+      },
+      {
+        "text": "Start publishes the listings. Stop closes an active store. Where available, Offline Vending leaves an active store or craft shop open while you are away."
+      }
+    ]
+  },
+  {
+    "id": "item-mall",
+    "category": "Item Mall",
+    "title": "Browse the Item Mall",
+    "prompt": "open:itemMall",
+    "steps": [
+      {
+        "text": "Open Item Mall from the menu. Browsing does not cost points.",
+        "panel": "itemMall"
+      },
+      {
+        "text": "Search by item name or choose a category. Select a result to see its details and price. The mall uses mall points (PTS), not Zulie."
+      },
+      {
+        "text": "If you already bought an item, find it under Purchases and choose Collect to move it to Inventory. You do not need to buy anything for this lesson."
+      }
+    ]
+  },
+  {
+    "id": "try-on-equipment",
+    "category": "Item Mall",
+    "title": "Try items on without buying",
+    "prompt": "open:characterPreview",
+    "steps": [
+      {
+        "text": "Choose Try on for a compatible item in the Item Mall. Outside the mall, Shift + right-click a compatible item, or tap it and choose Try on.",
+        "goal": "open:characterPreview"
+      },
+      {
+        "text": "In Character Preview, drag to turn. Scroll the mouse wheel or pinch to zoom. Try on more pieces to see how they look together."
+      },
+      {
+        "text": "Use Reset to return to your current look. Trying items on does not spend points or change your equipped gear."
+      }
+    ]
+  },
+  {
+    "id": "chat-channels",
+    "category": "Social",
+    "title": "Choose a Chat Channel",
+    "steps": [
+      {
+        "text": "Open Chat from the menu and select the message field. On a keyboard, Enter focuses chat. Use Send or Enter when you are ready to send."
+      },
+      {
+        "text": "Plain text goes to nearby players. Start with ! for a wider shout, # for Party, or & for Clan. Select All to return to the full chat feed."
+      },
+      {
+        "text": "For a whisper, type @ followed by the character name, a space, and your message. You can also open a private chat with Message in the Friends window."
+      }
+    ]
+  },
+  {
+    "id": "add-a-friend",
+    "category": "Social",
+    "title": "Keep in Touch with Friends",
+    "prompt": "open:friendList",
+    "steps": [
+      {
+        "text": "Open Friends from the menu, or press F.",
+        "panel": "friendList",
+        "goal": "open:friendList"
+      },
+      {
+        "text": "Choose Add friend and enter the character name. They appear in your list after accepting. Check Pending requests to accept or decline requests sent to you."
+      },
+      {
+        "text": "Look for Online next to a friend, then choose Message if you want to open a private chat. You do not need to send a message for this lesson."
+      }
+    ]
+  },
+  {
+    "id": "join-a-party",
+    "category": "Social",
+    "title": "Form or Join a Party",
+    "steps": [
+      {
+        "text": "Open Skill List to find the Party command under Basic. You can accept an invite even if you have not learned Party.",
+        "panel": "skillList",
+        "goal": "open:skillList"
+      },
+      {
+        "text": "Select a nearby player and use Party to invite them, or accept an invitation you want to join. Only the leader can invite once a party exists. Skip if no one is available.",
+        "goal": "party.joined"
+      },
+      {
+        "text": "The Party panel shows member health and effects. Check Options for the current loot and XP rules; only the leader can change them. XP+ shows whether the party XP bonus is active."
+      }
+    ]
+  },
+  {
+    "id": "join-a-clan",
+    "category": "Social",
+    "title": "Join a Clan",
+    "prompt": "open:clan",
+    "steps": [
+      {
+        "text": "Open Clan from the menu, or press N.",
+        "panel": "clan",
+        "goal": "open:clan"
+      },
+      {
+        "text": "Ask a clan officer for an invitation. Accept it if you want to join, or skip this step.",
+        "goal": "clan.joined"
+      },
+      {
+        "text": "Once you are a member, check Members for ranks and online status, and Skills for any clan skills. Use the Clan tab in Chat or start a message with & to talk to your clan."
+      }
+    ]
+  },
+  {
+    "id": "found-a-clan",
+    "category": "Social",
+    "title": "Create a Clan",
+    "minLevel": 30,
+    "steps": [
+      {
+        "text": "Open Clan. If you are not in a clan, the creation form shows the requirements.",
+        "panel": "clan",
+        "goal": "open:clan"
+      },
+      {
+        "text": "You need level 30 and 1,000,000 Zulie. Pick a name, description, and emblem. Only choose Create clan if you want to found it and pay the fee."
+      }
+    ]
+  },
+  {
+    "id": "hatch-a-pet",
+    "category": "Companions & Travel",
+    "title": "Hatch a Pet Companion",
+    "prompt": "open:pet",
+    "steps": [
+      {
+        "text": "Open Pet from the menu, or press P.",
+        "panel": "pet",
+        "goal": "open:pet"
+      },
+      {
+        "text": "An Egg of Love can rarely drop from monsters. If you have an egg and a free pet slot, keep Pet open, use the egg from Inventory, and name it. Skip if you have no egg.",
+        "goal": "pet.owned"
+      },
+      {
+        "text": "Select your pet by name in the Pet window to check its mood and affinity. A hatched pet follows you; it is not a temporary combat summon."
+      }
+    ]
+  },
+  {
+    "id": "care-for-a-pet",
+    "category": "Companions & Travel",
+    "title": "Care for and Train a Pet",
+    "prompt": "pet.owned",
+    "steps": [
+      {
+        "text": "Open Pet to check on your companion.",
+        "panel": "pet",
+        "goal": "open:pet"
+      },
+      {
+        "text": "Select your pet, then choose Meal to pick pet food or Bath when it is ready. Explore becomes available as affinity grows. Visit Sicru in Junon Polis for supplies or Pet Care."
+      },
+      {
+        "text": "With the right pet selected, use a pet skill book to teach it. Check Skills for learned skills and settings. Skills work while the pet is with you; First Aid and Mana Aid use your own potions."
+      },
+      {
+        "text": "Learned Zuly Collector and Treasure Hunter can pick up eligible drops. Click the switch beside a learned skill to change its setting. Potion skills let you choose a health or mana threshold."
+      },
+      {
+        "text": "With Pet Pouch learned, use Pouch to store or retrieve items. With Peddler learned, the sell slot is beside the skill in Skills. Review the price before confirming a sale."
+      }
+    ]
+  },
+  {
+    "id": "ride-a-mount",
+    "category": "Companions & Travel",
+    "title": "Ride a Mount",
+    "steps": [
+      {
+        "text": "Open Inventory. Mount items are under Avatar, then Consume, not in the PAT equipment slots.",
+        "panel": "inventory",
+        "goal": "open:inventory"
+      },
+      {
+        "text": "If you have a mount item, use it from Consume to get on. It needs no driving skill and is not used up. Some world bosses and trials can drop mounts; skip this step if you do not have one.",
+        "goal": "mount.equipped"
+      },
+      {
+        "text": "Use the same item again to get off. Attacking or casting also dismounts you."
+      }
+    ]
+  },
+  {
+    "id": "drive-a-cart",
+    "category": "Companions & Travel",
+    "title": "Learn to Drive a Cart",
+    "minLevel": 50,
+    "steps": [
+      {
+        "text": "Speak to Mildun in Junon Polis about learning Drive Cart. The Secretly Learning to Drive quest starts at level 50."
+      },
+      {
+        "text": "Open Inventory to find your vehicle parts.",
+        "panel": "inventory",
+        "goal": "open:inventory"
+      },
+      {
+        "text": "In PAT, equip a compatible body, engine, and leg or wheel part. A vehicle weapon is optional. Check the Fuel readout before driving a cart."
+      },
+      {
+        "text": "Use Drive Cart in Skill List under Basic to get in or out. Carts use fuel and remove active buffs when you get in. Cosmetic rides use the same command but do not use fuel."
+      },
+      {
+        "text": "You can drive your own cart, but the current client does not support inviting another player as a cart passenger."
+      }
+    ]
+  },
+  {
+    "id": "event-calendar",
+    "category": "Events",
+    "title": "Check the Event Calendar",
+    "prompt": "open:eventCalendar",
+    "steps": [
+      {
+        "text": "Open Event Calendar using the calendar icon by the minimap.",
+        "panel": "eventCalendar",
+        "goal": "open:eventCalendar"
+      },
+      {
+        "text": "Check Now or Next, then hover over or tap a day for its bonus and times in your time zone. Use the arrows to browse other months."
+      },
+      {
+        "text": "Daily bonuses such as Double XP apply during the listed window without signing up. Look for separate in-game announcements for seasonal events."
+      }
+    ]
+  },
+  {
+    "id": "seasonal-events",
+    "category": "Events",
+    "title": "Find Seasonal Events",
+    "steps": [
+      {
+        "text": "Watch for in-game announcements at login and while you play. Seasonal quests, drops, and NPC topics depend on which event the server has enabled."
+      },
+      {
+        "text": "While Halloween is active, ask Judy in Zant about exchanging Petit Pumpkins for event boxes."
+      },
+      {
+        "text": "While Christmas is active, Judy offers passage to Santa Planet for one Gentle Crystal. Roelsh can take you back to Zant for free, even after the event ends."
+      }
+    ]
+  },
+  {
+    "id": "daily-roulette",
+    "category": "Events",
+    "title": "Check Your Daily Roulette Spin",
+    "prompt": "roulette.available",
+    "steps": [
+      {
+        "text": "Open Daily Roulette from its icon by the minimap.",
+        "panel": "dailyRoulette",
+        "goal": "open:dailyRoulette"
+      },
+      {
+        "text": "When roulette is enabled, your account gets one free spin per server day, shared by its characters. If you already spun, check the countdown for the next spin."
+      },
+      {
+        "text": "Read the paytable for matches from the left reel. Union Point prizes require union membership. Use Spin! only if you want to spend this spin; a prize is not guaranteed."
+      }
+    ]
+  },
+  {
+    "id": "dungeon-finder",
+    "category": "Dungeons & Trials",
+    "title": "Use the Dungeon Finder",
+    "minLevel": 8,
+    "steps": [
+      {
+        "text": "Open Dungeon Finder with the door icon by the minimap. Check the current list for level and group requirements.",
+        "panel": "dungeonFinder",
+        "goal": "open:dungeonFinder"
+      },
+      {
+        "text": "Look for a dungeon or trial whose minimum level you meet, then check its player count and recommended level. Skip the level check if none is in reach yet.",
+        "goal": "dungeon.eligible"
+      },
+      {
+        "text": "Choose Enter with my group if you are solo or leading a party. Each player entering must be alive, meet the level requirement, and have a different IP address."
+      },
+      {
+        "text": "To match with others, set My roles and choose Find a random group. The queue matches tanks, healers, and DPS. While waiting, the player who queued can choose Start now with bots to fill missing roles."
+      },
+      {
+        "text": "If a Ready Check appears, accept before it expires only if you are ready. To return to where you entered, choose Leave dungeon and confirm."
+      }
+    ]
+  },
+  {
+    "id": "boss-trials",
+    "category": "Dungeons & Trials",
+    "title": "Prepare for a Boss Trial",
+    "steps": [
+      {
+        "text": "Open Dungeon Finder to browse trials.",
+        "panel": "dungeonFinder",
+        "goal": "open:dungeonFinder"
+      },
+      {
+        "text": "Choose Trials and check an entry’s requirements. A trial is one boss in an arena. Outside buffs are removed on entry, so apply them again inside."
+      },
+      {
+        "text": "Read the trial hints and watch the ground markers. Some ask you to group up, others to spread out. A win can spawn a chest with the trial boss’s mount."
+      }
+    ]
+  },
+  {
+    "id": "dungeon-loot",
+    "category": "Dungeons & Trials",
+    "title": "Roll for Boss Chest Loot",
+    "steps": [
+      {
+        "text": "If a boss leaves a chest, walk up to it and choose Open chest. Players present in the instance can roll; bots do not roll."
+      },
+      {
+        "text": "Before the loot timer runs out, choose Need for an item you plan to use, Greed if it is extra, or Pass to forgo it."
+      },
+      {
+        "text": "Need beats Greed. The highest roll among players with the same priority wins. Check the Loot window for the result."
+      }
+    ]
+  },
+  {
+    "id": "join-a-faction",
+    "category": "Factions & PvP",
+    "title": "Join a Union",
+    "minLevel": 30,
+    "steps": [
+      {
+        "text": "Open Character to see the Union and Union Points rows. A union is an NPC faction, separate from a player clan.",
+        "panel": "character",
+        "goal": "open:character"
+      },
+      {
+        "text": "In Junon Polis, ask Raw about the Junon Order, Arothel about the Ferrell Guild, Gawain about the Righteous Crusaders, or Chester about the Arumics."
+      },
+      {
+        "text": "To join one of these unions, you need level 30, no current union, and 30,000 Zulie. Read the offer before deciding whether to join."
+      }
+    ]
+  },
+  {
+    "id": "faction-war",
+    "category": "Factions & PvP",
+    "title": "Sign Up for Faction War",
+    "steps": [
+      {
+        "text": "When sign-ups are announced, talk to your union’s recruiter in Junon Polis and take the Faction War quest if you want to fight. The option only appears during enrollment."
+      },
+      {
+        "text": "When the round starts, walk into the temporary Warp Gate near the Junon Polis fountain to enter Junon Cartel. The gate is only open briefly."
+      },
+      {
+        "text": "Junon Cartel is a PvP zone. Follow the round announcements and attack or defend the crystals as assigned. Stay outside the gate if you do not want to take part."
+      },
+      {
+        "text": "After the round, check Faction War Results. Choose Quit to return and collect any eligible Union Points, or wait for the results timer to return you."
+      }
+    ]
+  },
+  {
+    "id": "second-character",
+    "category": "Custom Features",
+    "title": "Play a Second Character",
+    "steps": [
+      {
+        "text": "Use + Second character near the quest tracker if you want to play two characters in the same game window. Connect with a different account on this server and choose one of its characters."
+      },
+      {
+        "text": "Select either name in the panel to switch control. Move both can copy movement, attacks, and some travel in the same zone. A copied trip can charge both characters; leave it off for independent control."
+      },
+      {
+        "text": "Both characters can party together in the world, but dungeons and trials allow only one player per IP address. Use × next to the second character to disconnect it."
+      }
+    ]
+  }
+]

@@ -1,0 +1,16 @@
+[package]
+name = "rose-asset-pack"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "rose-pack"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = "3.2"
+ring = "0.17"
+rose-file-readers = { path = "../../rose-offline/rose-file-readers" }

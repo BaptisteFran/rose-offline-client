@@ -1,0 +1,111 @@
+name: Native desktop installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Signed native update channel
+        type: choice
+        options: [stable, test]
+        default: stable
+      version:
+        description: Installer version (X.Y.Z), independent of game revisions
+        type: string
+        required: true
+        default: '0.1.0'
+      minimum_revision:
+        description: Minimum signed game revision allowed by this bootstrap
+        type: string
+        required: true
+        default: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  installers:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    environment: native-${{ inputs.channel }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            platform: windows-x86_64
+            suffix: .exe
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            platform: linux-x86_64
+            suffix: ''
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            platform: macos-aarch64
+            suffix: ''
+          - runner: macos-15
+            target: x86_64-apple-darwin
+            platform: macos-x86_64
+            suffix: ''
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install nsis --yes --no-progress
+
+      - name: Test launcher and installer builders
+        run: |
+          cargo test --locked --manifest-path launcher/Cargo.toml
+          python -B -m unittest discover -s launcher/packaging -p 'test_*.py'
+
+      - name: Build launcher
+        env:
+          RUST_TARGET: ${{ matrix.target }}
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
+        run: |
+          cargo build --locked --manifest-path launcher/Cargo.toml --release \
+            --target "$RUST_TARGET" --target-dir target/installer-build --bin rose-launcher
+
+      - name: Package native installer
+        env:
+          RUST_TARGET: ${{ matrix.target }}
+          PLATFORM: ${{ matrix.platform }}
+          EXE_SUFFIX: ${{ matrix.suffix }}
+          INSTALLER_VERSION: ${{ inputs.version }}
+          UPDATE_CHANNEL: ${{ inputs.channel }}
+          MINIMUM_REVISION: ${{ inputs.minimum_revision }}
+          ROSE_NATIVE_UPDATES_BASE_URL: ${{ vars.ROSE_NATIVE_UPDATES_BASE_URL }}
+          ROSE_NATIVE_PUBLIC_KEY: ${{ vars.ROSE_NATIVE_PUBLIC_KEY }}
+          ROSE_NATIVE_ASSET_KEY_BASE64: ${{ secrets.ROSE_NATIVE_ASSET_KEY_BASE64 }}
+          ROSE_NATIVE_GAME_WS_URL: ${{ vars.ROSE_NATIVE_GAME_WS_URL }}
+          ROSE_NATIVE_GAME_WS_ORIGIN: ${{ vars.ROSE_NATIVE_GAME_WS_ORIGIN }}
+        run: |
+          python -B launcher/packaging/package.py \
+            --platform "$PLATFORM" --version "$INSTALLER_VERSION" \
+            --channel "$UPDATE_CHANNEL" --minimum-revision "$MINIMUM_REVISION" \
+            --launcher "target/installer-build/$RUST_TARGET/release/rose-launcher$EXE_SUFFIX" \
+            --output-dir target/installers
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: RosePortalNative-${{ inputs.channel }}-${{ matrix.platform }}
+          if-no-files-found: error
+          retention-days: 30
+          path: target/installers/RosePortalNative-*

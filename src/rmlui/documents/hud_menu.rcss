@@ -1,0 +1,184 @@
+/* Optional Modern menu, isolated from the default HUD document. */
+/* Register the embedded hud_menu_atlas.tga with the host at 320 x 256. */
+@spritesheet rose-menu {
+  src: ?rose-menu-atlas;
+  rose-menu-frame:               0px   0px 64px 64px;
+  rose-menu-frame-highlight:    64px   0px 64px 64px;
+  rose-menu-toggle-collapsed:  128px   0px 64px 64px;
+  rose-menu-toggle-open:       192px   0px 64px 64px;
+  rose-menu-character:         256px   0px 64px 64px;
+  rose-menu-inventory:           0px  64px 64px 64px;
+  rose-menu-skill-list:         64px  64px 64px 64px;
+  rose-menu-quest-list:        128px  64px 64px 64px;
+  rose-menu-pet:               192px  64px 64px 64px;
+  rose-menu-clan:              256px  64px 64px 64px;
+  rose-menu-friendlist:          0px 128px 64px 64px;
+  rose-menu-item-mall:         64px 128px 64px 64px;
+  rose-menu-minimap:          128px 128px 64px 64px;
+  rose-menu-chat:             192px 128px 64px 64px;
+  rose-menu-settings:         256px 128px 64px 64px;
+  rose-menu-help:               0px 192px 64px 64px;
+  rose-menu-admin-panel:       64px 192px 64px 64px;
+}
+
+div { display: block; }
+
+#rose-hud-menu {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  z-index: 2;
+  overflow: hidden;
+  background-color: transparent;
+  pointer-events: none;
+  color: #f5edda;
+  font-family: Tahoma;
+  font-size: 12px;
+  line-height: 1.2;
+  font-effect: shadow(0px 1px #071f22);
+}
+
+#hud-menu-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.hud-menu-fade { position: absolute; top: 0; bottom: 0; width: 24%; }
+.hud-menu-fade-left { left: 0; decorator: horizontal-gradient(#051e218f transparent); }
+.hud-menu-fade-right { right: 0; decorator: horizontal-gradient(transparent #051e218f); }
+
+.hud-menu-corner { position: absolute; width: 41px; height: 41px; border-color: #dfce9b; opacity: .8; }
+.hud-menu-corner-tl { top: 10px; left: 10px; border-width: 1px 0 0 1px; }
+.hud-menu-corner-tr { top: 10px; right: 10px; border-width: 1px 1px 0 0; }
+.hud-menu-corner-bl { bottom: 10px; left: 10px; border-width: 0 0 1px 1px; }
+.hud-menu-corner-br { bottom: 10px; right: 10px; border-width: 0 1px 1px 0; }
+
+.hud-menu-rail { position: absolute; top: 20%; bottom: 20%; width: 1px; }
+.hud-menu-rail-left { left: 10px; }
+.hud-menu-rail-right { right: 10px; }
+.hud-menu-rail-top, .hud-menu-rail-bottom { position: absolute; width: 100%; height: 50%; }
+.hud-menu-rail-top { top: 0; decorator: vertical-gradient(transparent #dfce9b70); }
+.hud-menu-rail-bottom { bottom: 0; decorator: vertical-gradient(#dfce9b70 transparent); }
+
+.hud-menu-utility-wash { position: absolute; left: 18px; right: 18px; bottom: 12px; height: 64px; }
+.hud-menu-utility-wash-left, .hud-menu-utility-wash-right { position: absolute; top: 0; width: 50%; height: 100%; }
+.hud-menu-utility-wash-left { left: 0; decorator: horizontal-gradient(transparent #072528d1); }
+.hud-menu-utility-wash-right { right: 0; decorator: horizontal-gradient(#072528d1 transparent); }
+.hud-menu-utility-line { height: 1px; }
+.hud-menu-utility-wash-left .hud-menu-utility-line { decorator: horizontal-gradient(transparent #dfce9b8c); }
+.hud-menu-utility-wash-right .hud-menu-utility-line { decorator: horizontal-gradient(#dfce9b8c transparent); }
+
+/* The web uses a grid; two five-row flex columns preserve its desktop cells. */
+.hud-menu-edge {
+  position: absolute;
+  top: 62px;
+  bottom: 80px;
+  width: 94px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hud-menu-left { left: 20px; }
+.hud-menu-right { right: 20px; }
+.hud-menu-cell { display: flex; flex: 1 1 0px; align-items: center; }
+.hud-menu-utility {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  display: flex;
+  justify-content: center;
+  height: 64px;
+  font-size: 10px;
+}
+
+.hud-menu-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  max-height: 102px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: .035em;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  tab-index: auto;
+}
+.hud-menu-utility .hud-menu-action { flex: 0 1 76px; width: auto; }
+#hud-menu-admin-panel { display: none; }
+#rose-hud-menu.hud-menu-has-staff #hud-menu-admin-panel { display: flex; }
+.hud-menu-label, .hud-menu-open-label, .hud-menu-closed-label { pointer-events: none; }
+.hud-menu-action:focus, .hud-menu-action:hover { font-effect: shadow(0px 1px #071f22), outline(1px #071f22); }
+
+/* One shared frame lets hover/focus change the well without tinting the glyph. */
+.hud-menu-icon {
+  position: relative;
+  flex-shrink: 0;
+  width: 8vh;
+  height: 8vh;
+  min-width: 30px;
+  min-height: 30px;
+  max-width: 56px;
+  max-height: 56px;
+  decorator: image(rose-menu-frame);
+  pointer-events: none;
+}
+.hud-menu-pictogram { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.hud-menu-action:hover .hud-menu-icon, .hud-menu-action:focus .hud-menu-icon { decorator: image(rose-menu-frame-highlight); }
+.hud-menu-action:active .hud-menu-icon { transform: scale(.94); }
+.hud-menu-utility .hud-menu-icon { width: 38px; height: 38px; }
+
+#hud-menu-character .hud-menu-pictogram { decorator: image(rose-menu-character); }
+#hud-menu-inventory .hud-menu-pictogram { decorator: image(rose-menu-inventory); }
+#hud-menu-skill-list .hud-menu-pictogram { decorator: image(rose-menu-skill-list); }
+#hud-menu-quest-list .hud-menu-pictogram { decorator: image(rose-menu-quest-list); }
+#hud-menu-pet .hud-menu-pictogram { decorator: image(rose-menu-pet); }
+#hud-menu-clan .hud-menu-pictogram { decorator: image(rose-menu-clan); }
+#hud-menu-friendlist .hud-menu-pictogram { decorator: image(rose-menu-friendlist); }
+#hud-menu-item-mall .hud-menu-pictogram { decorator: image(rose-menu-item-mall); }
+#hud-menu-minimap .hud-menu-pictogram { decorator: image(rose-menu-minimap); }
+#hud-menu-chat .hud-menu-pictogram { decorator: image(rose-menu-chat); }
+#hud-menu-settings .hud-menu-pictogram { decorator: image(rose-menu-settings); }
+#hud-menu-help .hud-menu-pictogram { decorator: image(rose-menu-help); }
+#hud-menu-admin-panel .hud-menu-pictogram { decorator: image(rose-menu-admin-panel); }
+
+#hud-menu-toggle {
+  position: absolute;
+  top: 12px;
+  right: 26px;
+  width: 56px;
+  height: 46px;
+  gap: 0;
+  z-index: 1;
+  font-size: 10px;
+}
+#hud-menu-toggle .hud-menu-icon { width: 34px; height: 34px; }
+#hud-menu-toggle .hud-menu-pictogram { decorator: image(rose-menu-toggle-open); }
+
+.hud-menu-closed-label,
+#rose-hud-menu.hud-menu-collapsed #hud-menu-stage,
+.hud-menu-collapsed .hud-menu-open-label { display: none; }
+.hud-menu-collapsed .hud-menu-closed-label { display: block; }
+.hud-menu-collapsed #hud-menu-toggle { right: 12px; height: 58px; }
+.hud-menu-collapsed #hud-menu-toggle .hud-menu-icon { width: 42px; height: 42px; }
+.hud-menu-collapsed #hud-menu-toggle .hud-menu-pictogram { decorator: image(rose-menu-toggle-collapsed); }
+
+@media (max-width: 480px) {
+  .hud-menu-edge { width: 82px; font-size: 11px; }
+  .hud-menu-left { left: 12px; }
+  .hud-menu-right { right: 12px; }
+}
+
+@media (max-height: 380px) {
+  .hud-menu-edge { top: 36px; bottom: 60px; gap: 0; font-size: 10px; }
+  .hud-menu-cell { min-height: 44px; }
+  .hud-menu-action { gap: 0; }
+  .hud-menu-utility, .hud-menu-utility-wash { height: 48px; }
+  .hud-menu-edge .hud-menu-icon { width: 32px; height: 32px; }
+  .hud-menu-utility .hud-menu-icon { width: 30px; height: 30px; }
+}

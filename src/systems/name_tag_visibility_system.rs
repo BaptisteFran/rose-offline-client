@@ -290,3 +290,64 @@ pub fn name_tag_visibility_system(
         handle_selected();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use bevy::prelude::{App, BuildWorldChildren, Update, World};
+    use rose_data::NpcId;
+
+    use super::*;
+
+    #[test]
+    fn monster_healthbar_tracks_selection_and_hides_on_death() {
+        let mut app = App::new();
+        app.init_resource::<Config>()
+            .init_resource::<SelectedTarget>()
+            .add_systems(Update, name_tag_visibility_system);
+        let bar = app
+            .world
+            .spawn((NameTagHealthbarBackground, Visibility::Hidden))
+            .id();
+        let tag = app
+            .world
+            .spawn((
+                NameTag {
+                    name_tag_type: NameTagType::Monster,
+                },
+                Visibility::Hidden,
+            ))
+            .add_child(bar)
+            .id();
+        let monster = app
+            .world
+            .spawn((Npc::new(NpcId::new(111).unwrap(), 0), NameTagEntity(tag)))
+            .add_child(tag)
+            .id();
+        let bar_visible =
+            |world: &World| world.get::<Visibility>(bar) == Some(&Visibility::Inherited);
+
+        app.world.resource_mut::<SelectedTarget>().hover = Some(monster);
+        app.update();
+        assert_eq!(
+            app.world.get::<Visibility>(tag),
+            Some(&Visibility::Inherited)
+        );
+        assert!(!bar_visible(&app.world));
+
+        app.world.resource_mut::<SelectedTarget>().selected = Some(monster);
+        app.update();
+        assert!(bar_visible(&app.world));
+
+        app.world.resource_mut::<SelectedTarget>().selected = None;
+        app.update();
+        assert!(!bar_visible(&app.world));
+
+        app.world.resource_mut::<SelectedTarget>().selected = Some(monster);
+        app.update();
+        assert!(bar_visible(&app.world));
+        app.world.entity_mut(monster).insert(Dead);
+        app.update();
+        assert!(app.world.resource::<SelectedTarget>().selected.is_none());
+        assert!(!bar_visible(&app.world));
+    }
+}

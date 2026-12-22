@@ -1,74 +1,173 @@
-use bevy::prelude::{Assets, Commands, EventWriter, Events, Local, Res, ResMut};
+use bevy::prelude::{Commands, Events, Local, ResMut};
 use bevy_egui::{egui, EguiContexts};
-use bevy_inspector_egui::egui::text::LayoutJob;
 
-use crate::{
-    events::MessageBoxEvent,
-    resources::UiResources,
-    ui::{
-        widgets::{Dialog, DrawWidget, Widget},
-        DataBindings, DialogInstance, UiSoundEvent,
-    },
-};
+use crate::events::MessageBoxEvent;
+#[cfg(feature = "rmlui")]
+use crate::rmlui::RmlUiPort;
 
-const IID_IMAGE_TOP: i32 = 5;
-const IID_IMAGE_MIDDLE: i32 = 6;
-const IID_IMAGE_BOTTOM: i32 = 7;
-// const IID_LISTBOX_MESSAGE: i32 = 10;
-const IID_BUTTON_OK: i32 = 255;
-const IID_BUTTON_CANCEL: i32 = 256;
+use super::ui_login_system::{entry_button, entry_frame};
 
-pub struct ActiveMessageBox {
+type MessageAction = Box<dyn FnOnce(&mut Commands) + Send + Sync>;
+
+struct ActiveMessageBox {
     id: egui::Id,
-    has_set_position: bool,
-    dialog_instance: DialogInstance,
-    message_layout_job: LayoutJob,
+    message: String,
     modal: bool,
-    ok: Option<Box<dyn FnOnce(&mut Commands) + Send + Sync>>,
-    cancel: Option<Box<dyn FnOnce(&mut Commands) + Send + Sync>>,
+    needs_focus: bool,
+    ok: Option<MessageAction>,
+    cancel: Option<MessageAction>,
 }
 
 #[derive(Default)]
 pub struct UiStateMessageBox {
     active: Vec<ActiveMessageBox>,
-    window_ids: Vec<(bool, egui::Id)>,
+    next_id: u64,
+    #[cfg(feature = "rmlui")]
+    rml_focus_ok: bool,
+}
+
+fn modal_id() -> egui::Id {
+    egui::Id::new("rose_message_box_modal")
+}
+
+pub(super) fn modal_message_box_open(ctx: &egui::Context) -> bool {
+    ctx.data(|data| data.get_temp(modal_id()).unwrap_or(false))
+}
+
+impl ActiveMessageBox {
+    fn has_ok(&self) -> bool {
+        self.cancel.is_none() || self.ok.is_some()
+    }
+
+    // Some(true) accepts the message; Some(false) cancels it.
+    fn show(&mut self, ctx: &egui::Context, offset: f32) -> Option<bool> {
+        let width = ctx.input(|input| (input.screen_rect().width() - 40.0).clamp(96.0, 310.0));
+        egui::Area::new(self.id)
+            .anchor(egui::Align2::CENTER_CENTER, [offset, offset])
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                entry_frame()
+                    .show(ui, |ui| {
+                        ui.set_width(width);
+                        egui::ScrollArea::vertical()
+                            .max_height(ui.ctx().input(|input| input.screen_rect().height() * 0.5))
+                            .show(ui, |ui| ui.label(&self.message));
+                        ui.separator();
+
+                        ui.horizontal(|ui| {
+                            let ok = self.has_ok().then(|| ui.add(entry_button("OK")));
+                            let cancel = self.cancel.is_some().then(|| ui.button("Cancel"));
+
+                            if self.modal && self.needs_focus && ui.is_enabled() {
+                                if let Some(button) = cancel.as_ref().or(ok.as_ref()) {
+                                    button.request_focus();
+                                }
+                                self.needs_focus = false;
+                            }
+
+                            if ok.is_some_and(|button| button.clicked()) {
+                                Some(true)
+                            } else if cancel.is_some_and(|button| button.clicked()) {
+                                Some(false)
+                            } else {
+                                None
+                            }
+                        })
+                        .inner
+                    })
+                    .inner
+            })
+            .inner
+    }
+
+    fn close(self, accepted: bool, commands: &mut Commands) {
+        if let Some(action) = if accepted { self.ok } else { self.cancel } {
+            action(commands);
+        }
+    }
+}
+
+#[cfg(feature = "rmlui")]
+fn rml_modal_action(
+    ctx: &egui::Context,
+    message: &ActiveMessageBox,
+    clicks: &[String],
+    focus_ok: &mut bool,
+) -> Option<bool> {
+    if !ctx.input(|input| input.raw.focused) {
+        return None;
+    }
+    let (tab, activate) = ctx.input_mut(|input| {
+        let tab = input.consume_key(egui::Modifiers::NONE, egui::Key::Tab);
+        let activate = input.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+            | input.consume_key(egui::Modifiers::NONE, egui::Key::Space);
+        (tab, activate)
+    });
+    if tab && message.has_ok() && message.cancel.is_some() {
+        *focus_ok = !*focus_ok;
+    }
+    clicks
+        .iter()
+        .find_map(|id| match id.as_str() {
+            "message-box-ok" if message.has_ok() => Some(true),
+            "message-box-cancel" if message.cancel.is_some() => Some(false),
+            _ => None,
+        })
+        .or_else(|| activate.then_some(*focus_ok))
+}
+
+#[cfg(feature = "rmlui")]
+fn show_rml_modal(
+    ctx: &egui::Context,
+    state: &mut UiStateMessageBox,
+    port: &mut RmlUiPort,
+    index: usize,
+    commands: &mut Commands,
+) {
+    let message = &state.active[index];
+    let clicks = port.message_box.take_clicks();
+    if port.message_box_id == Some(message.id) {
+        if let Some(accepted) = rml_modal_action(ctx, message, &clicks, &mut state.rml_focus_ok) {
+            state.active.remove(index).close(accepted, commands);
+        }
+    }
+
+    let message = state.active.iter().rfind(|message| message.modal);
+    port.message_box.visible = message.is_some();
+    ctx.data_mut(|data| data.insert_temp(modal_id(), port.message_box.visible));
+    let Some(message) = message else {
+        port.message_box_id = None;
+        return;
+    };
+    if port.message_box_id != Some(message.id) {
+        // Match the native dialog's safe initial focus: Enter cancels a confirmation.
+        ctx.memory_mut(|memory| memory.stop_text_input());
+        state.rml_focus_ok = message.cancel.is_none();
+    }
+    port.message_box_id = Some(message.id);
+    port.message_box
+        .set_text("message-box-message", &message.message);
+    for (id, shown, focused) in [
+        ("message-box-ok", message.has_ok(), state.rml_focus_ok),
+        (
+            "message-box-cancel",
+            message.cancel.is_some(),
+            !state.rml_focus_ok,
+        ),
+    ] {
+        port.message_box.set_class(id, "message-box-hidden", !shown);
+        port.message_box
+            .set_class(id, "message-box-focused", focused);
+    }
 }
 
 pub fn ui_message_box_system(
     mut commands: Commands,
     mut ui_state: Local<UiStateMessageBox>,
-    mut ui_sound_events: EventWriter<UiSoundEvent>,
     mut egui_context: EguiContexts,
     mut message_box_events: ResMut<Events<MessageBoxEvent>>,
-    dialog_assets: Res<Assets<Dialog>>,
-    ui_resources: Res<UiResources>,
+    #[cfg(feature = "rmlui")] mut port: Option<ResMut<RmlUiPort>>,
 ) {
-    let dialog = if let Some(dialog) = dialog_assets.get(&ui_resources.dialog_message_box) {
-        dialog
-    } else {
-        return;
-    };
-
-    let image_top_height = if let Some(Widget::Image(image)) = dialog.get_widget(IID_IMAGE_TOP) {
-        image.height
-    } else {
-        26.0
-    };
-
-    let image_middle_height =
-        if let Some(Widget::Image(image)) = dialog.get_widget(IID_IMAGE_MIDDLE) {
-            image.height
-        } else {
-            22.0
-        };
-
-    let image_bottom_height =
-        if let Some(Widget::Image(image)) = dialog.get_widget(IID_IMAGE_BOTTOM) {
-            image.height
-        } else {
-            59.0
-        };
-
     for event in message_box_events.drain() {
         let MessageBoxEvent::Show {
             message,
@@ -76,234 +175,160 @@ pub fn ui_message_box_system(
             ok,
             cancel,
         } = event;
-
-        let mut job = egui::text::LayoutJob::default();
-        let current_text_format = egui::text::TextFormat {
-            color: egui::Color32::WHITE,
-            ..Default::default()
-        };
-        job.wrap.max_width = dialog.width - 16.0;
-        job.append(&message, 0.0, current_text_format.clone());
-
-        let id = if let Some((in_use, id)) =
-            ui_state.window_ids.iter_mut().find(|(in_use, _)| !in_use)
-        {
-            *in_use = true;
-            *id
-        } else {
-            let id = egui::Id::new(format!("msgbox_{}", ui_state.window_ids.len()));
-            ui_state.window_ids.push((true, id));
-            id
-        };
-
+        let id = egui::Id::new(("rose_message_box", ui_state.next_id));
+        ui_state.next_id += 1;
         ui_state.active.push(ActiveMessageBox {
             id,
-            dialog_instance: DialogInstance::new("MSGBOX.XML"),
-            has_set_position: false,
-            message_layout_job: job,
+            message,
             modal,
+            needs_focus: true,
             ok,
             cancel,
         });
     }
 
-    if ui_state.active.iter().any(|x| x.modal) {
-        egui::Area::new("modal_msgbox")
-            .interactable(true)
-            .fixed_pos(egui::Pos2::ZERO)
-            .show(egui_context.ctx_mut(), |ui| {
-                let interceptor_rect = ui.ctx().input(|input| input.screen_rect());
-
-                ui.allocate_response(interceptor_rect.size(), egui::Sense::click_and_drag());
-                ui.allocate_ui_at_rect(interceptor_rect, |ui| {
-                    ui.painter().add(egui::epaint::Shape::rect_filled(
-                        interceptor_rect,
-                        0.0,
-                        egui::Color32::from_rgba_unmultiplied(0, 0, 0, 144),
-                    ));
-                });
-            });
+    let modal = ui_state.active.iter().rposition(|message| message.modal);
+    #[cfg(feature = "rmlui")]
+    if let Some(port) = port.as_deref_mut().filter(|port| port.message_box.ready) {
+        if let Some(index) = modal {
+            show_rml_modal(
+                egui_context.ctx_mut(),
+                &mut ui_state,
+                port,
+                index,
+                &mut commands,
+            );
+            return;
+        }
+        port.message_box_id = None;
+        port.message_box.visible = false;
+        port.message_box.take_clicks();
+    }
+    if ui_state.active.is_empty() {
+        return;
     }
 
-    let mut i = 0;
-    while i < ui_state.active.len() {
-        let active_message_box = &mut ui_state.active[i];
-        let dialog = if let Some(dialog) = active_message_box
-            .dialog_instance
-            .get_mut(&dialog_assets, &ui_resources)
-        {
-            dialog
-        } else {
-            i += 1;
-            continue;
-        };
+    let ctx = egui_context.ctx_mut();
+    if let Some(index) = modal {
+        let screen = ctx.input(|input| input.screen_rect());
+        let backdrop = egui::Area::new(modal_id())
+            .fixed_pos(screen.min)
+            .movable(false)
+            .show(ctx, |ui| {
+                let (rect, _) =
+                    ui.allocate_exact_size(screen.size(), egui::Sense::click_and_drag());
+                ui.painter()
+                    .rect_filled(rect, 0.0, egui::Color32::from_black_alpha(144));
+            });
+        ctx.move_to_top(backdrop.response.layer_id);
 
-        let (message_galley, num_image_middle) = egui_context.ctx_mut().fonts(|fonts| {
-            let message_galley = fonts.layout_job(active_message_box.message_layout_job.clone());
-            let message_size = message_galley.size();
-            let num_image_middle = 1 + (message_size.y / image_middle_height) as usize;
-            (message_galley, num_image_middle)
+        let message = &mut ui_state.active[index];
+        if let Some(accepted) = message.show(ctx, 0.0) {
+            ui_state.active.remove(index).close(accepted, &mut commands);
+            // Focus the previous modal again if it was covered by this one.
+            if let Some(previous) = ui_state.active.iter_mut().rfind(|message| message.modal) {
+                previous.needs_focus = true;
+            }
+        }
+    } else {
+        let mut index = 0;
+        while index < ui_state.active.len() {
+            if let Some(accepted) = ui_state.active[index].show(ctx, (index % 5) as f32 * 20.0) {
+                ui_state.active.remove(index).close(accepted, &mut commands);
+            } else {
+                index += 1;
+            }
+        }
+    }
+
+    let modal = ui_state.active.iter().any(|message| message.modal);
+    ctx.data_mut(|data| data.insert_temp(modal_id(), modal));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(feature = "rmlui")]
+    #[test]
+    fn rml_confirmation_keeps_cancel_as_the_default_and_runs_one_callback() {
+        use bevy::prelude::{App, Resource, Update};
+        use bevy::window::{PrimaryWindow, Window};
+        use bevy_egui::{EguiContext, EguiUserTextures};
+
+        #[derive(Resource, Debug, PartialEq, Eq)]
+        struct Answer(bool);
+
+        let mut app = App::new();
+        let mut port = RmlUiPort::default();
+        port.message_box.ready = true;
+        app.insert_resource(port)
+            .init_resource::<EguiUserTextures>()
+            .add_event::<MessageBoxEvent>()
+            .add_systems(Update, ui_message_box_system);
+        let mut egui_context = EguiContext::default();
+        let ctx = egui_context.get_mut().clone();
+        app.world
+            .spawn((egui_context, Window::default(), PrimaryWindow));
+        app.world.send_event(MessageBoxEvent::Show {
+            message: "Learn Phantom Sword for 20 SP?".into(),
+            modal: true,
+            ok: Some(Box::new(|commands| commands.insert_resource(Answer(true)))),
+            cancel: Some(Box::new(|commands| commands.insert_resource(Answer(false)))),
         });
+        let _ = ctx.run(egui::RawInput::default(), |_| app.update());
+        assert!(app.world.resource::<RmlUiPort>().message_box.visible);
+        assert!(modal_message_box_open(&ctx));
+        assert!(app.world.get_resource::<Answer>().is_none());
+        let _ = ctx.run(
+            egui::RawInput {
+                events: vec![egui::Event::Key {
+                    key: egui::Key::Enter,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+                ..Default::default()
+            },
+            |_| app.update(),
+        );
+        assert_eq!(app.world.get_resource::<Answer>(), Some(&Answer(false)));
+        assert!(!app.world.resource::<RmlUiPort>().message_box.visible);
+        assert!(!modal_message_box_open(&ctx));
+    }
 
-        let dialog_width = dialog.width;
-        let dialog_height =
-            image_top_height + image_middle_height * num_image_middle as f32 + image_bottom_height;
-
-        let screen_size = egui_context
-            .ctx_mut()
-            .input(|input| input.screen_rect().size());
-        let default_x = (screen_size.x / 2.0 - dialog.width / 2.0) + (i * 20) as f32;
-        let default_y = (screen_size.y / 2.0 - dialog_height / 2.0) + (i * 20) as f32;
-
-        if let Some(Widget::Image(image)) = dialog.get_widget_mut(IID_IMAGE_MIDDLE) {
-            image.y = image_top_height;
-        }
-
-        if let Some(Widget::Image(image)) = dialog.get_widget_mut(IID_IMAGE_BOTTOM) {
-            image.y = image_top_height + image_middle_height * num_image_middle as f32;
-        }
-
-        let has_cancel_button = active_message_box.cancel.is_some();
-        let has_ok_button = !has_cancel_button || active_message_box.ok.is_some();
-
-        if has_ok_button {
-            if let Some(Widget::Button(button)) = dialog.get_widget_mut(IID_BUTTON_OK) {
-                if has_cancel_button {
-                    button.x = dialog_width / 4.0 - button.width / 2.0;
-                } else {
-                    button.x = dialog_width / 2.0 - button.width / 2.0;
-                }
-
-                button.y = image_top_height
-                    + image_middle_height * num_image_middle as f32
-                    + image_bottom_height / 2.0
-                    - button.height / 2.0;
-            }
-        }
-
-        if has_cancel_button {
-            if let Some(Widget::Button(button)) = dialog.get_widget_mut(IID_BUTTON_CANCEL) {
-                if has_ok_button {
-                    button.x = dialog_width * 3.0 / 4.0 - button.width / 2.0;
-                } else {
-                    button.x = dialog_width / 2.0 - button.width / 2.0;
-                }
-
-                button.y = image_top_height
-                    + image_middle_height * num_image_middle as f32
-                    + image_bottom_height / 2.0
-                    - button.height / 2.0;
-            }
-        }
-
-        let mut response_button_ok = None;
-        let mut response_button_cancel = None;
-
-        let mut area = egui::Area::new(active_message_box.id)
-            .movable(true)
-            .interactable(true)
-            .default_pos([default_x, default_y])
-            .order(egui::Order::Foreground);
-
-        if !active_message_box.has_set_position {
-            area = area.current_pos([default_x, default_y]);
-            active_message_box.has_set_position = true;
-        }
-
-        area.show(egui_context.ctx_mut(), |ui| {
-            let response = ui.allocate_response(
-                egui::vec2(dialog_width, dialog_height),
-                egui::Sense::hover(),
-            );
-
-            dialog.draw(
-                ui,
-                DataBindings {
-                    sound_events: Some(&mut ui_sound_events),
-                    visible: &mut [(IID_BUTTON_OK, false), (IID_BUTTON_CANCEL, false)],
-                    response: &mut [
-                        (IID_BUTTON_OK, &mut response_button_ok),
-                        (IID_BUTTON_CANCEL, &mut response_button_cancel),
-                    ],
+    #[test]
+    fn entry_message_box_can_be_acknowledged_without_assets() {
+        let ctx = egui::Context::default();
+        let mut message = ActiveMessageBox {
+            id: egui::Id::new("test_message"),
+            message: "Could not connect.".into(),
+            modal: true,
+            needs_focus: true,
+            ok: None,
+            cancel: None,
+        };
+        let mut action = None;
+        for events in [
+            vec![],
+            vec![],
+            vec![egui::Event::Key {
+                key: egui::Key::Enter,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        ] {
+            let _ = ctx.run(
+                egui::RawInput {
+                    events,
                     ..Default::default()
                 },
-                |ui, bindings| {
-                    if let Some(Widget::Image(image)) = dialog.get_widget(IID_IMAGE_MIDDLE) {
-                        if let Some(sprite) = image.sprite.as_ref() {
-                            let mut pos = ui.min_rect().min;
-                            pos.y += image_top_height;
-
-                            for _ in 1..num_image_middle {
-                                pos.y += image_middle_height;
-                                sprite.draw(ui, pos);
-                            }
-                        }
-                    }
-
-                    let message_rect = egui::Rect::from_min_size(
-                        ui.min_rect().min + egui::vec2(0.0, image_top_height),
-                        egui::vec2(dialog_width, image_middle_height * num_image_middle as f32),
-                    );
-                    ui.allocate_ui_at_rect(message_rect, |ui| {
-                        ui.centered_and_justified(|ui| {
-                            ui.add(egui::Label::new(message_galley.clone()))
-                        })
-                    });
-
-                    bindings.visible = &mut [];
-                    if has_ok_button {
-                        if let Some(Widget::Button(button)) = dialog.get_widget(IID_BUTTON_OK) {
-                            button.draw_widget(ui, bindings);
-                        }
-                    }
-
-                    if has_cancel_button {
-                        if let Some(Widget::Button(button)) = dialog.get_widget(IID_BUTTON_CANCEL) {
-                            button.draw_widget(ui, bindings);
-                        }
-                    }
+                |ctx| {
+                    action = message.show(ctx, 0.0);
                 },
             );
-
-            response
-        });
-
-        if response_button_ok.map_or(false, |x| x.clicked()) {
-            let active_message_box = ui_state.active.remove(i);
-
-            if let Some(ok) = active_message_box.ok {
-                ok(&mut commands);
-            }
-
-            if let Some((in_use, _)) = ui_state
-                .window_ids
-                .iter_mut()
-                .find(|(_, id)| *id == active_message_box.id)
-            {
-                *in_use = false;
-            }
-
-            continue;
         }
-
-        if response_button_cancel.map_or(false, |x| x.clicked()) {
-            let active_message_box = ui_state.active.remove(i);
-
-            if let Some(cancel) = active_message_box.cancel {
-                cancel(&mut commands);
-            }
-
-            if let Some((in_use, _)) = ui_state
-                .window_ids
-                .iter_mut()
-                .find(|(_, id)| *id == active_message_box.id)
-            {
-                *in_use = false;
-            }
-
-            continue;
-        }
-
-        i += 1;
+        assert_eq!(action, Some(true));
     }
 }

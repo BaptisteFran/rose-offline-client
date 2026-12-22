@@ -1,0 +1,62 @@
+<rml>
+<head>
+  <title>RoseBrowser Characters</title>
+  <link type="text/rcss" href="characters.rcss" />
+</head>
+<body id="characters-root">
+  <div id="characters-select" class="characters-panel characters-hidden">
+    <div class="characters-corner characters-corner-tl"/><div class="characters-corner characters-corner-tr"/>
+    <div class="characters-corner characters-corner-bl"/><div class="characters-corner characters-corner-br"/>
+    <div class="characters-title">Character Select</div>
+    <div id="characters-list" class="characters-scroll" aria-label="Account characters"></div>
+    <div class="characters-select-actions">
+      <div id="characters-select-play" class="characters-button characters-disabled"><span>Play</span></div>
+      <div id="characters-select-create" class="characters-button characters-disabled"><span>Create Character</span></div>
+      <div id="characters-select-delete" class="characters-button characters-disabled"><span id="characters-delete-label">Delete Character</span></div>
+      <div id="characters-select-back" class="characters-button"><span>Back</span></div>
+    </div>
+  </div>
+  <div id="characters-create" class="characters-panel characters-hidden">
+    <div class="characters-corner characters-corner-tl"/><div class="characters-corner characters-corner-tr"/>
+    <div class="characters-corner characters-corner-bl"/><div class="characters-corner characters-corner-br"/>
+    <div class="characters-title">Character Create</div>
+    <div id="characters-create-fields" class="characters-scroll characters-form">
+      <div id="characters-create-name" class="characters-field" aria-label="Character name"></div>
+      <div class="characters-category">Gender</div>
+      <div class="characters-choice">
+        <div id="characters-create-gender-prev" class="characters-button characters-arrow" aria-label="Previous gender"><span>&lt;</span></div>
+        <div id="characters-create-gender" class="characters-option">Male</div>
+        <div id="characters-create-gender-next" class="characters-button characters-arrow" aria-label="Next gender"><span>&gt;</span></div>
+      </div>
+      <div class="characters-category">Face</div>
+      <div class="characters-choice">
+        <div id="characters-create-face-prev" class="characters-button characters-arrow" aria-label="Previous face"><span>&lt;</span></div>
+        <div id="characters-create-face" class="characters-option">1</div>
+        <div id="characters-create-face-next" class="characters-button characters-arrow" aria-label="Next face"><span>&gt;</span></div>
+      </div>
+      <div class="characters-category">Hair Style</div>
+      <div class="characters-choice">
+        <div id="characters-create-hair-prev" class="characters-button characters-arrow" aria-label="Previous hairstyle"><span>&lt;</span></div>
+        <div id="characters-create-hair" class="characters-option">1</div>
+        <div id="characters-create-hair-next" class="characters-button characters-arrow" aria-label="Next hairstyle"><span>&gt;</span></div>
+      </div>
+      <div id="characters-create-submit" class="characters-button"><span>Create</span></div>
+      <div id="characters-create-back" class="characters-button"><span>Cancel</span></div>
+    </div>
+  </div>
+  <div id="characters-rename" class="characters-panel characters-hidden">
+    <div class="characters-corner characters-corner-tl"/><div class="characters-corner characters-corner-tr"/>
+    <div class="characters-corner characters-corner-bl"/><div class="characters-corner characters-corner-br"/>
+    <div class="characters-title">Rename Character</div>
+    <div id="characters-rename-fields" class="characters-scroll characters-form">
+      <div id="characters-rename-error" class="characters-hidden"></div>
+      <div id="characters-rename-prompt"></div>
+      <div id="characters-rename-name" class="characters-field" aria-label="New character name"></div>
+      <div class="characters-rename-actions">
+        <div id="characters-rename-submit" class="characters-button"><span>Rename</span></div>
+        <div id="characters-rename-cancel" class="characters-button"><span>Cancel</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

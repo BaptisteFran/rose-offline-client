@@ -1,0 +1,261 @@
+/* RoseBrowser Classic: style.less before the optional mobile-* skin.
+   Append after each document's base styles; append hud_classic.rcss to the HUD.
+   Keep the native geometry and the square inner scroll clips. */
+.rose-classic #inventory-window,
+.rose-classic .progression-window,
+.rose-classic #server-select-window,
+.rose-classic .characters-panel,
+.rose-classic #chat-window,
+.rose-classic .quick-bar {
+  color: white;
+  background-color: #323232b3;
+  border-color: black;
+  border-radius: 5px;
+  decorator: none;
+}
+
+.rose-classic .inv-corner,
+.rose-classic .progression-corner,
+.rose-classic .server-select-corner,
+.rose-classic .characters-corner { display: none; }
+
+.rose-classic #inventory-titlebar,
+.rose-classic .progression-titlebar,
+.rose-classic .server-select-title,
+.rose-classic .characters-title,
+.rose-classic #chat-title {
+  border-bottom-color: #aaa;
+  decorator: none;
+  font-family: Tahoma;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  font-effect: outline(1px black);
+}
+
+.rose-classic .inv-tabset > panels > panel,
+.rose-classic .progression-well,
+.rose-classic .server-select-list,
+.rose-classic #characters-list,
+.rose-classic .characters-option,
+.rose-classic .characters-field,
+.rose-classic .chat-history,
+.rose-classic #chat-system,
+.rose-classic #chat-input {
+  border-color: #777;
+  background-color: #28282866;
+}
+
+.rose-classic .characters-field.characters-focused,
+.rose-classic #chat-input.chat-input-focused { border-color: #ccc; }
+
+.rose-classic #inventory-scroll scrollbarvertical,
+.rose-classic .progression-scroll scrollbarvertical,
+.rose-classic .server-select-list scrollbarvertical,
+.rose-classic .characters-scroll scrollbarvertical,
+.rose-classic .chat-history scrollbarvertical,
+.rose-classic #chat-feedback scrollbarvertical { background-color: #14141480; }
+
+.rose-classic #inventory-scroll scrollbarvertical sliderbar,
+.rose-classic .progression-scroll scrollbarvertical sliderbar,
+.rose-classic .server-select-list scrollbarvertical sliderbar,
+.rose-classic .characters-scroll scrollbarvertical sliderbar,
+.rose-classic .chat-history scrollbarvertical sliderbar,
+.rose-classic #chat-feedback scrollbarvertical sliderbar { background-color: #aaa9; }
+
+/* A two-stop mesh gradient approximates the browser's beveled button. */
+.rose-classic .inv-button,
+.rose-classic .inv-tabset > tabs > tab,
+.rose-classic #inventory-close,
+.rose-classic .progression-button,
+.rose-classic .server-select-button,
+.rose-classic .characters-button,
+.rose-classic .chat-button,
+.rose-classic #chat-close,
+.rose-classic .quick-lock,
+.rose-classic .minimap-button,
+.rose-classic .hud-menu-label,
+.rose-classic .hud-menu-open-label,
+.rose-classic .hud-menu-closed-label {
+  color: white;
+  border-color: #252525;
+  background-color: transparent;
+  decorator: vertical-gradient(#8c5845 #692814);
+  font-effect: none;
+}
+
+.rose-classic .inv-button:hover, .rose-classic .inv-button:focus,
+.rose-classic .inv-tabset > tabs > tab:hover, .rose-classic .inv-tabset > tabs > tab:focus,
+.rose-classic #inventory-close:hover, .rose-classic #inventory-close:focus,
+.rose-classic .progression-button:hover, .rose-classic .progression-button:focus,
+.rose-classic .server-select-button:hover,
+.rose-classic .characters-button:hover,
+.rose-classic .chat-button:hover, .rose-classic #chat-close:hover,
+.rose-classic .quick-lock:hover, .rose-classic .quick-lock:focus,
+.rose-classic .minimap-button:hover, .rose-classic .minimap-button:focus,
+.rose-classic .hud-menu-action:hover .hud-menu-label, .rose-classic .hud-menu-action:focus .hud-menu-label,
+.rose-classic .hud-menu-action:hover .hud-menu-open-label, .rose-classic .hud-menu-action:focus .hud-menu-open-label,
+.rose-classic .hud-menu-action:hover .hud-menu-closed-label, .rose-classic .hud-menu-action:focus .hud-menu-closed-label {
+  color: white;
+  border-color: #be6964;
+  background-color: transparent;
+  decorator: vertical-gradient(#915045 #87280a);
+}
+
+.rose-classic .inv-button:active, .rose-classic #inventory-close:active,
+.rose-classic .inv-tabset > tabs > tab:active, .rose-classic .inv-tabset > tabs > tab:selected,
+.rose-classic .progression-button:active, .rose-classic .progression-button.active,
+.rose-classic .skills-tab-caption,
+.rose-classic .server-select-button:active,
+.rose-classic .characters-button:active,
+.rose-classic .chat-button:active, .rose-classic .chat-button.chat-selected, .rose-classic #chat-close:active,
+.rose-classic .quick-lock:active, .rose-classic .quick-locked .quick-lock,
+.rose-classic .minimap-button:active,
+.rose-classic .hud-menu-action:active .hud-menu-label,
+.rose-classic .hud-menu-action:active .hud-menu-open-label,
+.rose-classic .hud-menu-action:active .hud-menu-closed-label {
+  color: white;
+  border-color: #d27869;
+  background-color: transparent;
+  decorator: vertical-gradient(#824b3c #8c280a);
+}
+
+.rose-classic .inv-button.inv-disabled,
+.rose-classic .progression-button.disabled,
+.rose-classic .progression-button.disabled.progression-learn,
+.rose-classic .chat-button.chat-disabled,
+.rose-classic .server-select-button.server-select-disabled,
+.rose-classic .characters-button.characters-disabled {
+  color: #bebebe;
+  border-color: #777;
+  background-color: #282828a6;
+  decorator: none;
+}
+
+/* The existing close controls keep their larger native hit boxes. */
+.rose-classic .inv-close-face, .rose-classic .progression-close-face { display: none; }
+.rose-classic #inventory-drop-zulies:hover, .rose-classic #inventory-drop-zulies:focus { color: #ddd; }
+
+/* .list in style.less marks the selected row with yellow text, not a gold rail. */
+.rose-classic .server-select-row, .rose-classic .characters-row { background-color: transparent; }
+.rose-classic .server-select-row:hover, .rose-classic .server-select-row.server-select-selected,
+.rose-classic .characters-row:hover, .rose-classic .characters-row.characters-selected {
+  color: yellow;
+  border-left-color: transparent;
+  background-color: #282828a6;
+}
+
+.rose-classic .server-select-channel-label,
+.rose-classic .server-select-message,
+.rose-classic .characters-empty,
+.rose-classic .chat-time,
+.rose-classic .progression-empty,
+.rose-classic .character-cost,
+.rose-classic #skills-selected-status,
+.rose-classic .skills-hint,
+.rose-classic .tree-level,
+.rose-classic .tree-locked > .tree-info > .tree-name { color: #bebebe; }
+
+.rose-classic #character-stat-points,
+.rose-classic #character-skill-points,
+.rose-classic #character-exp-status,
+.rose-classic .progression-points,
+.rose-classic .progression-rank { color: white; }
+.rose-classic #character-exp-fill { background-color: #c8c80073; }
+.rose-classic .character-divider { background-color: #777; }
+.rose-classic .skills-detail { border-color: #777; }
+.rose-classic .tree-children { border-left-color: #ffffff40; }
+.rose-classic .tree-locked > .tree-info > .tree-level { color: #999; }
+
+.rose-classic .character-exp-toggle,
+.rose-classic .character-exp-toggle:hover,
+.rose-classic .character-exp-toggle:focus,
+.rose-classic .character-exp-toggle:active { decorator: none; }
+.rose-classic .character-exp-toggle { border-color: transparent; }
+.rose-classic .character-exp-toggle:hover, .rose-classic .character-exp-toggle:focus,
+.rose-classic .character-exp-toggle:active { border-color: #777; }
+.rose-classic #character-exp-check {
+  border-color: #252525;
+  background-color: transparent;
+  decorator: vertical-gradient(#787878b3 #3c3c3cb3);
+}
+.rose-classic #character-exp-tick { border-color: white; }
+.rose-classic .character-exp-toggle:hover #character-exp-check { decorator: vertical-gradient(#a0a0a0b3 #646464b3); }
+.rose-classic .character-exp-toggle:active #character-exp-check { decorator: vertical-gradient(#646464b3 #282828b3); }
+
+.rose-classic .progression-art-fallback,
+.rose-classic .tree-locked > .tree-slot > .progression-art-fallback { background-color: #323232; color: #bebebe; }
+.rose-classic .skill-grid-slot:hover, .rose-classic .skill-grid-slot:focus,
+.rose-classic .tree-row:hover > .tree-slot { border-color: #aaa; }
+.rose-classic .skill-grid-slot.active { border-color: #d27869; background-color: #502319a6; }
+.rose-classic .skill-grid-slot.empty:hover, .rose-classic .skill-grid-slot.empty:focus { border-color: #777; }
+.rose-classic .skill-grid-cooldown-label { background-color: #141414cc; color: white; }
+
+/* The short-screen dimensions/slot scaling still come from the base port. */
+.rose-classic .quick-grip { display: none; }
+.rose-classic .quick-drag:hover { background-color: transparent; }
+.rose-classic .quick-slot {
+  border-color: #777;
+  border-radius: 5px;
+  background-color: #28282866;
+  decorator: none;
+}
+.rose-classic .quick-slot:hover { border-color: #aaa; }
+.rose-classic .quick-key { color: #ffffffcc; decorator: none; font-effect: shadow(1px 1px black); }
+.rose-classic .quick-level { color: white; background-color: #000000a6; }
+.rose-classic .quick-lock-body { background-color: white; }
+.rose-classic .quick-shackle { border-color: white; }
+
+/* Keep docked map and input circular: the host, not RCSS, masks the image. */
+.rose-classic .minimap-backdrop { background-color: #323232b3; border-color: #252525; }
+.rose-classic .minimap-rim { border-color: #aaa; }
+.rose-classic .minimap-north { display: none; }
+.rose-classic .minimap-player { image-color: #5adc5a; }
+.rose-classic .minimap-titlebar {
+  color: white;
+  background-color: #323232b3;
+  font-effect: outline(1dp black);
+}
+.rose-classic .minimap-button { border-radius: 5dp; }
+.rose-classic #minimap-calendar, .rose-classic #minimap-roulette, .rose-classic #minimap-dungeon {
+  border-color: #252525;
+  background-color: #00000080;
+  decorator: none;
+}
+.rose-classic #minimap-calendar:hover, .rose-classic #minimap-roulette:hover, .rose-classic #minimap-dungeon:hover,
+.rose-classic #minimap-calendar:focus, .rose-classic #minimap-roulette:focus, .rose-classic #minimap-dungeon:focus {
+  border-color: #777;
+  background-color: #3c3c3ccc;
+}
+.rose-classic #minimap-calendar:active, .rose-classic #minimap-roulette:active, .rose-classic #minimap-dungeon:active {
+  background-color: #505050e6;
+}
+.rose-classic.minimap-expanded #minimap-frame { background-color: #141414f5; }
+.rose-classic.minimap-expanded .minimap-titlebar { border-bottom-color: #aaa; background-color: transparent; }
+.rose-classic #minimap-coords { color: white; background-color: #00000080; }
+.rose-classic #minimap-status { color: white; background-color: #141414f0; }
+
+/* Classic text faces on the existing launcher targets. The edge/utility
+   layout and collapsed/open visibility still belong to hud_menu.rcss. */
+.rose-classic .hud-menu-icon,
+.rose-classic .hud-menu-fade,
+.rose-classic .hud-menu-corner,
+.rose-classic .hud-menu-rail,
+.rose-classic .hud-menu-utility-wash { display: none; }
+.rose-classic .hud-menu-label,
+.rose-classic .hud-menu-open-label,
+.rose-classic .hud-menu-closed-label {
+  box-sizing: border-box;
+  min-width: 88%;
+  min-height: 22px;
+  padding: 0 5px;
+  border: 1px #252525;
+  border-radius: 5px;
+  line-height: 20px;
+  font-weight: normal;
+  letter-spacing: 0;
+}
+
+/* LoginForm.svelte already supplies the Classic auth card and button colors. */
+.rose-classic #login-window { border-color: transparent; background-color: transparent; decorator: none; }
+.rose-classic .login-panel { border-color: #777f89; background-color: #20242a66; }

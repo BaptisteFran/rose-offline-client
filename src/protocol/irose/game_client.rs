@@ -1,9 +1,10 @@
 use async_trait::async_trait;
 use num_traits::FromPrimitive;
-use std::net::SocketAddr;
-use tokio::net::TcpStream;
 
-use crate::protocol::{ProtocolClient, ProtocolClientError};
+use crate::{
+    protocol::{ProtocolClient, ProtocolClientError},
+    rosebrowser_features,
+};
 use rose_data::{QuestTriggerHash, SkillId};
 use rose_game_common::{
     components::MoveMode,
@@ -23,16 +24,17 @@ use rose_network_irose::{
         PacketClientCastSkillTargetPosition, PacketClientChangeAmmo, PacketClientChangeEquipment,
         PacketClientChangeVehiclePart, PacketClientChat, PacketClientClanCommand,
         PacketClientConnectRequest, PacketClientCraftItem, PacketClientDropItemFromInventory,
-        PacketClientEmote, PacketClientIncreaseBasicStat, PacketClientJoinZone,
-        PacketClientLevelUpSkill, PacketClientLogoutRequest, PacketClientMove,
-        PacketClientMoveCollision, PacketClientMoveToggle, PacketClientMoveToggleType,
-        PacketClientNpcStoreTransaction, PacketClientPartyReply, PacketClientPartyRequest,
-        PacketClientPartyUpdateRules, PacketClientPersonalStoreBuyItem,
-        PacketClientPersonalStoreListItems, PacketClientPickupItemDrop, PacketClientQuestRequest,
-        PacketClientQuestRequestType, PacketClientRepairItemUsingItem,
-        PacketClientRepairItemUsingNpc, PacketClientReturnToCharacterSelect,
-        PacketClientReviveRequest, PacketClientSetHotbarSlot, PacketClientSetReviveZone,
-        PacketClientUseItem, PacketClientWarpGateRequest,
+        PacketClientEmote, PacketClientIncreaseBasicStat, PacketClientInventoryMoveSlot,
+        PacketClientJoinZone, PacketClientLearnSkill, PacketClientLevelUpSkill,
+        PacketClientLogoutRequest, PacketClientMove, PacketClientMoveCollision,
+        PacketClientMoveToggle, PacketClientMoveToggleType, PacketClientNpcStoreTransaction,
+        PacketClientPartyReply, PacketClientPartyRequest, PacketClientPartyUpdateRules,
+        PacketClientPersonalStoreBuyItem, PacketClientPersonalStoreListItems,
+        PacketClientPickupItemDrop, PacketClientQuestRequest, PacketClientQuestRequestType,
+        PacketClientRepairItemUsingItem, PacketClientRepairItemUsingNpc,
+        PacketClientReturnToCharacterSelect, PacketClientReviveRequest, PacketClientSetHotbarSlot,
+        PacketClientSetReviveZone, PacketClientSortInventory, PacketClientUseItem,
+        PacketClientWarpGateRequest,
     },
     game_server_packets::{
         ConnectResult, PacketConnectionReply, PacketServerAdjustPosition, PacketServerAnnounceChat,
@@ -42,13 +44,13 @@ use rose_network_irose::{
         PacketServerCastSkillTargetPosition, PacketServerChangeNpcId,
         PacketServerCharacterInventory, PacketServerCharacterQuestData, PacketServerClanCommand,
         PacketServerClosePersonalStore, PacketServerCraftItem, PacketServerDamageEntity,
-        PacketServerFinishCastingSkill, PacketServerJoinZone, PacketServerLearnSkillResult,
-        PacketServerLevelUpSkillResult, PacketServerLocalChat, PacketServerLogoutResult,
-        PacketServerMoveEntity, PacketServerMoveToggle, PacketServerMoveToggleType,
-        PacketServerNpcStoreTransactionError, PacketServerOpenPersonalStore,
-        PacketServerPartyMemberRewardItem, PacketServerPartyMemberUpdateInfo,
-        PacketServerPartyMembers, PacketServerPartyReply, PacketServerPartyRequest,
-        PacketServerPartyUpdateRules, PacketServerPersonalStoreItemList,
+        PacketServerEffectivePlayerStats, PacketServerFinishCastingSkill, PacketServerGmAnnounce,
+        PacketServerJoinZone, PacketServerLearnSkillResult, PacketServerLevelUpSkillResult,
+        PacketServerLocalChat, PacketServerLogoutResult, PacketServerMoveEntity,
+        PacketServerMoveToggle, PacketServerMoveToggleType, PacketServerNpcStoreTransactionError,
+        PacketServerOpenPersonalStore, PacketServerPartyMemberRewardItem,
+        PacketServerPartyMemberUpdateInfo, PacketServerPartyMembers, PacketServerPartyReply,
+        PacketServerPartyRequest, PacketServerPartyUpdateRules, PacketServerPersonalStoreItemList,
         PacketServerPersonalStoreTransactionResult,
         PacketServerPersonalStoreTransactionUpdateMoneyAndInventory,
         PacketServerPickupItemDropResult, PacketServerQuestResult, PacketServerQuestResultType,
@@ -58,17 +60,17 @@ use rose_network_irose::{
         PacketServerSpawnEntityItemDrop, PacketServerSpawnEntityMonster,
         PacketServerSpawnEntityNpc, PacketServerStartCastingSkill, PacketServerStopMoveEntity,
         PacketServerTeleport, PacketServerUpdateAbilityValue, PacketServerUpdateAmmo,
-        PacketServerUpdateBasicStat, PacketServerUpdateEquipment, PacketServerUpdateInventory,
-        PacketServerUpdateItemLife, PacketServerUpdateLevel, PacketServerUpdateMoney,
-        PacketServerUpdateSpeed, PacketServerUpdateStatusEffects, PacketServerUpdateVehiclePart,
-        PacketServerUpdateXpStamina, PacketServerUseEmote, PacketServerUseItem,
-        PacketServerWhisper, ServerPackets,
+        PacketServerUpdateBasicStat, PacketServerUpdateCostume, PacketServerUpdateEquipment,
+        PacketServerUpdateInventory, PacketServerUpdateItemLife, PacketServerUpdateLevel,
+        PacketServerUpdateMoney, PacketServerUpdateSpeed, PacketServerUpdateStatusEffects,
+        PacketServerUpdateVehiclePart, PacketServerUpdateXpStamina, PacketServerUseEmote,
+        PacketServerUseItem, PacketServerWhisper, ServerPackets,
     },
     ClientPacketCodec, IROSE_112_TABLE,
 };
 
 pub struct GameClient {
-    server_address: SocketAddr,
+    server_address: crate::protocol::ServerEndpoint,
     client_message_rx: tokio::sync::mpsc::UnboundedReceiver<ClientMessage>,
     server_message_tx: crossbeam_channel::Sender<ServerMessage>,
     packet_codec: Box<dyn PacketCodec + Send + Sync>,
@@ -76,7 +78,7 @@ pub struct GameClient {
 
 impl GameClient {
     pub fn new(
-        server_address: SocketAddr,
+        server_address: crate::protocol::ServerEndpoint,
         packet_codec_seed: u32,
         client_message_rx: tokio::sync::mpsc::UnboundedReceiver<ClientMessage>,
         server_message_tx: crossbeam_channel::Sender<ServerMessage>,
@@ -90,6 +92,10 @@ impl GameClient {
     }
 
     async fn handle_packet(&self, packet: &Packet) -> Result<(), anyhow::Error> {
+        if let Some(message) = rosebrowser_features::decode_server(packet)? {
+            self.server_message_tx.send(message).ok();
+            return Ok(());
+        }
         match FromPrimitive::from_u16(packet.command) {
             Some(ServerPackets::ConnectReply) => {
                 let response = PacketConnectionReply::try_from(packet)?;
@@ -137,6 +143,8 @@ impl GameClient {
                         data: Box::new(CharacterDataItems {
                             inventory: response.inventory,
                             equipment: response.equipment,
+                            // iROSE's inventory packet has no costume slots; those arrive as UpdateCostume.
+                            costume: Default::default(),
                         }),
                     })
                     .ok();
@@ -163,6 +171,15 @@ impl GameClient {
                         world_price_rate: response.world_price_rate,
                         item_price_rate: response.item_price_rate,
                         town_price_rate: response.town_price_rate,
+                    })
+                    .ok();
+            }
+            Some(ServerPackets::EffectivePlayerStats) => {
+                let response = PacketServerEffectivePlayerStats::try_from(packet)?;
+                self.server_message_tx
+                    .send(ServerMessage::EffectivePlayerStats {
+                        entity_id: response.entity_id,
+                        stats: response.stats,
                     })
                     .ok();
             }
@@ -210,10 +227,12 @@ impl GameClient {
                         drop_entity_id,
                         item_slot,
                         item,
+                        picked_up_quantity,
                     } => ServerMessage::PickupDropItem {
                         drop_entity_id,
                         item_slot,
                         item,
+                        picked_up_quantity,
                     },
                     PacketServerPickupItemDropResult::Money {
                         drop_entity_id,
@@ -245,12 +264,14 @@ impl GameClient {
                             move_mode: message.move_mode,
                             status_effects: message.status_effects,
                             character_info: message.character_info,
+                            staff_role: message.staff_role,
                             equipment: message.equipment,
                             level: message.level,
                             move_speed: message.move_speed,
                             passive_attack_speed: message.passive_attack_speed,
                             personal_store_info: message.personal_store_info,
                             clan_membership: message.clan_membership,
+                            arua_fairy: message.arua_fairy,
                         }),
                     })
                     .ok();
@@ -268,6 +289,7 @@ impl GameClient {
                         spawn_command_state: message.spawn_command_state,
                         move_mode: message.move_mode,
                         status_effects: message.status_effects,
+                        event_status: message.event_status,
                     })
                     .ok();
             }
@@ -283,6 +305,7 @@ impl GameClient {
                         spawn_command_state: message.spawn_command_state,
                         move_mode: message.move_mode,
                         status_effects: message.status_effects,
+                        owner_entity_id: message.owner_entity_id,
                     })
                     .ok();
             }
@@ -327,6 +350,7 @@ impl GameClient {
                         zone_id: message.zone_id,
                         x: message.x,
                         y: message.y,
+                        z: message.z,
                         run_mode: message.run_mode,
                         ride_mode: message.ride_mode,
                     })
@@ -356,6 +380,15 @@ impl GameClient {
                     .send(ServerMessage::AnnounceChat {
                         name: message.name.map(|x| x.to_string()),
                         text: message.text.to_string(),
+                    })
+                    .ok();
+            }
+            Some(ServerPackets::GmAnnounce) => {
+                let message = PacketServerGmAnnounce::try_from(packet)?;
+                self.server_message_tx
+                    .send(ServerMessage::AnnounceChat {
+                        name: Some(message.name.into()),
+                        text: message.text.into(),
                     })
                     .ok();
             }
@@ -393,6 +426,20 @@ impl GameClient {
                     .send(ServerMessage::UpdateEquipment {
                         entity_id,
                         equipment_index,
+                        item,
+                    })
+                    .ok();
+            }
+            Some(ServerPackets::UpdateCostume) => {
+                let PacketServerUpdateCostume {
+                    entity_id,
+                    costume_index,
+                    item,
+                } = packet.try_into()?;
+                self.server_message_tx
+                    .send(ServerMessage::UpdateCostume {
+                        entity_id,
+                        costume_index,
                         item,
                     })
                     .ok();
@@ -610,6 +657,15 @@ impl GameClient {
                     PacketServerLearnSkillResult::Error { error } => {
                         ServerMessage::LearnSkillError { error }
                     }
+                    PacketServerLearnSkillResult::Removed {
+                        skill_slot,
+                        skill_id,
+                        skill_points,
+                    } => ServerMessage::SkillRemoved {
+                        skill_slot,
+                        skill_id,
+                        skill_points,
+                    },
                 };
                 self.server_message_tx.send(message).ok();
             }
@@ -741,6 +797,7 @@ impl GameClient {
                         caster_intelligence: message.caster_intelligence,
                         skill_id: message.skill_id,
                         effect_success: message.effect_success,
+                        is_immediate: message.is_immediate,
                     })
                     .ok();
             }
@@ -930,9 +987,9 @@ impl GameClient {
                 PacketServerBankOpen::Open => {
                     self.server_message_tx.send(ServerMessage::BankOpen).ok();
                 }
-                PacketServerBankOpen::SetItems { items } => {
+                PacketServerBankOpen::SetItems { items, money } => {
                     self.server_message_tx
-                        .send(ServerMessage::BankSetItems { items })
+                        .send(ServerMessage::BankSetItems { items, money })
                         .ok();
                 }
                 PacketServerBankOpen::UpdateItems { items } => {
@@ -1001,6 +1058,7 @@ impl GameClient {
                             })
                             .ok();
                     }
+                    _ => log::debug!("Unhandled craft result"),
                 }
             }
             Some(ServerPackets::RepairedItemUsingNpc) => {
@@ -1101,6 +1159,7 @@ impl GameClient {
                             .send(ServerMessage::ClanMemberList { members })
                             .ok();
                     }
+                    _ => log::debug!("Unhandled clan command"),
                 }
             }
             Some(ServerPackets::RepairedItemUsingItem) => {
@@ -1109,7 +1168,7 @@ impl GameClient {
                     packet
                 );
             }
-            None => log::info!("Unhandled GameClient packet {:?}", packet),
+            _ => log::debug!("Unhandled GameClient packet [{:03X}]", packet.command),
         }
 
         Ok(())
@@ -1120,23 +1179,32 @@ impl GameClient {
         connection: &mut Connection<'_>,
         message: ClientMessage,
     ) -> Result<(), anyhow::Error> {
+        if let Some(packet) = rosebrowser_features::encode_client(&message) {
+            return connection.write_packet(packet).await;
+        }
         match message {
             ClientMessage::ConnectionRequest {
                 login_token,
                 ref password,
             } => {
                 connection
-                    .write_packet(Packet::from(&PacketClientConnectRequest {
+                    .write_sensitive_packet(Packet::from(&PacketClientConnectRequest {
                         login_token,
                         password_md5: &password.to_md5(),
                     }))
                     .await?
+            }
+            ClientMessage::LearnSkill { skill_id } => {
+                connection
+                    .write_packet(Packet::from(&PacketClientLearnSkill { skill_id }))
+                    .await?;
             }
             ClientMessage::JoinZoneRequest => {
                 connection
                     .write_packet(Packet::from(&PacketClientJoinZone {
                         weight_rate: 0,
                         z: 0,
+                        effective_stats: true,
                     }))
                     .await?
             }
@@ -1193,6 +1261,24 @@ impl GameClient {
                         item_slot,
                     }))
                     .await?
+            }
+            ClientMessage::SortInventory { page_type } => {
+                connection
+                    .write_packet(Packet::from(&PacketClientSortInventory { page_type }))
+                    .await?;
+            }
+            ClientMessage::InventoryMoveSlot {
+                page_type,
+                src_slot,
+                dst_slot,
+            } => {
+                connection
+                    .write_packet(Packet::from(&PacketClientInventoryMoveSlot {
+                        page_type,
+                        src_slot,
+                        dst_slot,
+                    }))
+                    .await?;
             }
             ClientMessage::ChangeVehiclePart {
                 vehicle_part_index,
@@ -1598,4 +1684,8 @@ impl GameClient {
     }
 }
 
-implement_protocol_client! { GameClient }
+implement_protocol_client! {
+    GameClient, ServerPackets::Ping => rose_network_irose::game_client_packets::ClientPackets::Pong;
+    rosebrowser_features::scope_connection;
+    redact &[ServerPackets::MallDonationToken as u16]
+}

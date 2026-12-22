@@ -1,8 +1,8 @@
 use std::time::Duration;
 
-use bevy::prelude::{Query, Res, Time};
+use bevy::prelude::{Query, Res, Time, Without};
 use rose_game_common::{
-    components::{AbilityValues, HealthPoints, ManaPoints},
+    components::{AbilityValues, EffectivePlayerStats, HealthPoints, ManaPoints},
     data::PassiveRecoveryState,
 };
 
@@ -14,14 +14,18 @@ use crate::{
 const RECOVERY_INTERVAL: Duration = Duration::from_secs(4);
 
 pub fn passive_recovery_system(
-    mut query: Query<(
-        &mut PassiveRecoveryTime,
-        &AbilityValues,
-        &Command,
-        Option<&Dead>,
-        &mut HealthPoints,
-        &mut ManaPoints,
-    )>,
+    // Servers with a snapshot already send UpdateHpMp for passive recovery ticks.
+    mut query: Query<
+        (
+            &mut PassiveRecoveryTime,
+            &AbilityValues,
+            &Command,
+            Option<&Dead>,
+            &mut HealthPoints,
+            &mut ManaPoints,
+        ),
+        Without<EffectivePlayerStats>,
+    >,
     game_data: Res<GameData>,
     time: Res<Time>,
 ) {

@@ -1,5 +1,8 @@
-use crate::components::{
-    COLLISION_FILTER_COLLIDABLE, COLLISION_FILTER_MOVEABLE, COLLISION_GROUP_PHYSICS_TOY,
+use crate::{
+    components::{
+        COLLISION_FILTER_COLLIDABLE, COLLISION_FILTER_MOVEABLE, COLLISION_GROUP_PHYSICS_TOY,
+    },
+    rmlui::RmlUiPort,
 };
 use bevy::{
     input::{
@@ -8,8 +11,8 @@ use bevy::{
     },
     math::{Quat, Vec2, Vec3},
     prelude::{
-        Component, Entity, EventReader, GlobalTransform, Local, MouseButton, Query, Res, Time,
-        Transform, With,
+        Component, Entity, EventReader, GlobalTransform, KeyCode, Local, MouseButton, Query, Res,
+        Time, Transform, With,
     },
     window::{CursorGrabMode, PrimaryWindow, Window},
 };
@@ -20,6 +23,8 @@ use bevy_rapier3d::{
 };
 use dolly::prelude::{Arm, CameraRig, LeftHanded, Position, Smooth, YawPitch};
 use glam::EulerRot;
+
+use super::rosebrowser_controls::{shortcut_modifier, DirectionKeys, RoseBrowserInput};
 
 #[derive(Component)]
 pub struct OrbitCamera {
@@ -46,8 +51,8 @@ impl OrbitCamera {
             follow_entity,
             follow_offset,
             follow_distance,
-            min_distance: 3.0,
-            max_distance: 50.0,
+            min_distance: 2.0,
+            max_distance: 40.0,
             current_distance: Default::default(),
         }
     }
@@ -55,33 +60,89 @@ impl OrbitCamera {
 
 #[derive(Default)]
 pub struct CameraControlState {
-    pub is_dragging: bool,
+    is_dragging: bool,
+    arrows: DirectionKeys,
 }
 
+fn orbit_dragging(
+    was_dragging: bool,
+    right_pressed: bool,
+    right_just_pressed: bool,
+    over_world: bool,
+    input_enabled: bool,
+) -> bool {
+    input_enabled && right_pressed && (was_dragging || (right_just_pressed && over_world))
+}
+
+fn zoom_scale(steps: f32) -> f32 {
+    0.95_f32.powf(steps.clamp(-40.0, 40.0))
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn orbit_camera_system(
     mut control_state: Local<CameraControlState>,
     mut query: Query<(&mut OrbitCamera, &mut Transform)>,
     query_global_transform: Query<&GlobalTransform>,
     mut mouse_motion_events: EventReader<MouseMotion>,
     mut mouse_wheel_reader: EventReader<MouseWheel>,
-    mut query_window: Query<&mut Window, With<PrimaryWindow>>,
+    mut query_window: Query<(Entity, &mut Window), With<PrimaryWindow>>,
     mut egui_ctx: EguiContexts,
     mouse_buttons: Res<Input<MouseButton>>,
+    keyboard: Res<Input<KeyCode>>,
+    controls: Res<RoseBrowserInput>,
     time: Res<Time>,
     rapier_context: Res<RapierContext>,
+    rml_ui: Option<Res<RmlUiPort>>,
 ) {
-    let Ok(mut window) = query_window.get_single_mut() else {
+    // Drain every frame, including when UI or window focus blocks the camera.
+    let drag_delta: Vec2 = mouse_motion_events.iter().map(|event| event.delta).sum();
+    let Ok((window_entity, mut window)) = query_window.get_single_mut() else {
+        mouse_wheel_reader.clear();
+        *control_state = CameraControlState::default();
         return;
     };
+    let wheel_steps: f32 = mouse_wheel_reader
+        .iter()
+        .filter(|event| event.window == window_entity && event.y.is_finite())
+        .map(|event| match event.unit {
+            MouseScrollUnit::Line => event.y,
+            MouseScrollUnit::Pixel => event.y / 60.0,
+        })
+        .sum();
+    let orbit_available = query
+        .get_single()
+        .is_ok_and(|(camera, _)| camera.has_initial_position);
+    let input_available = window.focused && orbit_available;
+    let pointer_enabled = input_available && !controls.pointer_blocked;
+    let over_world = window.cursor_position().is_some()
+        && !controls.touch_blocks_pointer()
+        && !rml_ui.is_some_and(|ui| ui.pointer_over_ui())
+        && egui_ctx
+            .try_ctx_for_window_mut(window_entity)
+            .is_some_and(|ctx| !ctx.wants_pointer_input() && !ctx.is_pointer_over_area());
+    let was_dragging = control_state.is_dragging;
+    let can_grab = window.cursor.grab_mode == CursorGrabMode::None;
+    control_state.is_dragging = orbit_dragging(
+        was_dragging,
+        mouse_buttons.pressed(MouseButton::Right),
+        mouse_buttons.just_pressed(MouseButton::Right),
+        over_world && can_grab,
+        pointer_enabled,
+    );
+    if was_dragging != control_state.is_dragging {
+        window.cursor.grab_mode = if control_state.is_dragging {
+            CursorGrabMode::Confined
+        } else {
+            CursorGrabMode::None
+        };
+    }
+    let arrow_axes = control_state.arrows.axes(
+        &keyboard,
+        [KeyCode::Left, KeyCode::Right, KeyCode::Down, KeyCode::Up],
+        input_available && !controls.keyboard_blocked && !shortcut_modifier(&keyboard),
+    );
 
-    let (mut orbit_camera, mut camera_transform) = if let Ok((a, b)) = query.get_single_mut() {
-        (a, b)
-    } else {
-        if control_state.is_dragging {
-            window.cursor.grab_mode = CursorGrabMode::None;
-            control_state.is_dragging = false;
-        }
-
+    let Ok((mut orbit_camera, mut camera_transform)) = query.get_single_mut() else {
         return;
     };
 
@@ -100,40 +161,6 @@ pub fn orbit_camera_system(
         return;
     }
 
-    let allow_mouse_input = control_state.is_dragging || !egui_ctx.ctx_mut().wants_pointer_input();
-    let right_pressed = mouse_buttons.pressed(MouseButton::Right);
-    let mut drag_delta = Vec2::ZERO;
-    let mut zoom_multiplier = 1.0;
-
-    if right_pressed {
-        if allow_mouse_input {
-            for event in mouse_motion_events.iter() {
-                drag_delta += event.delta;
-            }
-
-            if !control_state.is_dragging {
-                window.cursor.grab_mode = CursorGrabMode::Confined;
-            }
-        }
-
-        control_state.is_dragging = true;
-    } else {
-        if control_state.is_dragging {
-            window.cursor.grab_mode = CursorGrabMode::None;
-        }
-
-        control_state.is_dragging = false;
-    }
-
-    if allow_mouse_input {
-        for event in mouse_wheel_reader.iter() {
-            match event.unit {
-                MouseScrollUnit::Line => zoom_multiplier *= 1.0 - event.y * 0.10,
-                MouseScrollUnit::Pixel => zoom_multiplier *= 1.0 - event.y * 0.0005,
-            }
-        }
-    }
-
     // Follow target
     let mut camera_collide_distance = orbit_camera.max_distance;
 
@@ -142,41 +169,46 @@ pub fn orbit_camera_system(
         orbit_camera.rig.driver_mut::<Position>().position = follow_position;
 
         // Camera collision
-        let ray_direction = (camera_transform.translation - follow_position).normalize();
-        let ball_radius = 0.5;
-        if let Some((_, distance)) = rapier_context.cast_shape(
-            follow_position + ray_direction * ball_radius,
-            Quat::default(),
-            ray_direction,
-            &Collider::ball(ball_radius),
-            orbit_camera.max_distance,
-            QueryFilter::new().groups(CollisionGroups::new(
-                COLLISION_FILTER_MOVEABLE | COLLISION_FILTER_COLLIDABLE,
-                !COLLISION_GROUP_PHYSICS_TOY,
-            )),
-        ) {
-            camera_collide_distance = distance.toi;
+        if let Some(ray_direction) =
+            (camera_transform.translation - follow_position).try_normalize()
+        {
+            let ball_radius = 0.5;
+            if let Some((_, distance)) = rapier_context.cast_shape(
+                follow_position + ray_direction * ball_radius,
+                Quat::default(),
+                ray_direction,
+                &Collider::ball(ball_radius),
+                orbit_camera.max_distance,
+                QueryFilter::new().groups(CollisionGroups::new(
+                    COLLISION_FILTER_MOVEABLE | COLLISION_FILTER_COLLIDABLE,
+                    !COLLISION_GROUP_PHYSICS_TOY,
+                )),
+            ) {
+                camera_collide_distance = distance.toi;
+            }
         }
     }
 
-    // Rotate with mouse drag
-    if right_pressed {
-        let sensitivity = 0.3;
-        // Moving too fast causes a "bounce"
-        let max_degrees = 1000.0 * time.delta_seconds();
-
-        let degrees_x = (-sensitivity * drag_delta.x).clamp(-max_degrees, max_degrees);
-        let degrees_y = (-sensitivity * drag_delta.y).clamp(-max_degrees, max_degrees);
-
-        orbit_camera
-            .rig
-            .driver_mut::<YawPitch>()
-            .rotate_yaw_pitch(degrees_x, degrees_y);
+    let mut degrees = arrow_axes * (2.0_f32.to_degrees() * time.delta_seconds());
+    if control_state.is_dragging && drag_delta.is_finite() {
+        // Like orbit.js, a full-window drag corresponds to one rotation.
+        let size = Vec2::new(
+            window.physical_width().max(1) as f32,
+            window.physical_height().max(1) as f32,
+        );
+        let max_degrees = Vec2::splat(1000.0 * time.delta_seconds());
+        degrees += (-360.0 * drag_delta / size).clamp(-max_degrees, max_degrees);
+    }
+    if degrees != Vec2::ZERO {
+        let rotation = orbit_camera.rig.driver_mut::<YawPitch>();
+        rotation.rotate_yaw_pitch(degrees.x, degrees.y);
+        rotation.pitch_degrees = rotation.pitch_degrees.clamp(-89.9, 89.9);
     }
 
-    // Adjust zoom with mouse wheel
-    orbit_camera.follow_distance = (orbit_camera.follow_distance * zoom_multiplier)
-        .clamp(orbit_camera.min_distance, orbit_camera.max_distance);
+    if pointer_enabled && over_world && (can_grab || control_state.is_dragging) {
+        orbit_camera.follow_distance = (orbit_camera.follow_distance * zoom_scale(wheel_steps))
+            .clamp(orbit_camera.min_distance, orbit_camera.max_distance);
+    }
 
     let target_distance = orbit_camera.follow_distance;
     let arm_distance = orbit_camera.current_distance.exp_smooth_towards(
@@ -204,6 +236,28 @@ pub fn orbit_camera_system(
 
     camera_transform.translation = calculated_transform.position;
     camera_transform.rotation = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rosebrowser_orbit_only_grabs_on_a_world_press_and_releases_when_blocked() {
+        assert!(!orbit_dragging(false, true, true, false, true));
+        assert!(!orbit_dragging(false, true, false, true, true));
+        assert!(orbit_dragging(false, true, true, true, true));
+        assert!(orbit_dragging(true, true, false, false, true));
+        assert!(!orbit_dragging(true, true, false, false, false));
+        assert!(!orbit_dragging(true, false, false, true, true));
+    }
+
+    #[test]
+    fn rosebrowser_zoom_is_multiplicative_in_both_directions() {
+        assert!(zoom_scale(1.0) < 1.0);
+        assert!(zoom_scale(-1.0) > 1.0);
+        assert!((zoom_scale(3.0) - zoom_scale(1.0).powi(3)).abs() < 1e-6);
+    }
 }
 
 pub trait Interpolate {

@@ -1,0 +1,77 @@
+<rml>
+<head>
+  <title>RoseBrowser Character Preview</title>
+  <link type="text/rcss" href="character_preview.rcss" />
+</head>
+<body id="character-preview-root" class="progression-root">
+  <div id="character-preview-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="character-preview-titlebar" class="progression-titlebar">Character Preview</div>
+    <button id="character-preview-close" class="progression-button progression-close" aria-label="Close Character Preview">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+
+    <div id="character-preview-body">
+      <div id="character-preview-left" class="character-preview-rail progression-scroll">
+        <div id="character-preview-slot-head" class="character-preview-slot">
+          <div class="progression-slot character-preview-icon"><div id="character-preview-art-head" class="progression-art"/></div>
+          <div class="character-preview-slot-text"><div class="character-preview-label">Head</div><div id="character-preview-name-head" class="character-preview-name"/></div>
+          <button id="character-preview-remove-head" class="progression-button character-preview-remove progression-hidden" aria-label="Take off headgear in preview"><span>×</span></button>
+        </div>
+        <div id="character-preview-slot-face" class="character-preview-slot">
+          <div class="progression-slot character-preview-icon"><div id="character-preview-art-face" class="progression-art"/></div>
+          <div class="character-preview-slot-text"><div class="character-preview-label">Face</div><div id="character-preview-name-face" class="character-preview-name"/></div>
+          <button id="character-preview-remove-face" class="progression-button character-preview-remove progression-hidden" aria-label="Take off facewear in preview"><span>×</span></button>
+        </div>
+        <div id="character-preview-slot-body" class="character-preview-slot">
+          <div class="progression-slot character-preview-icon"><div id="character-preview-art-body" class="progression-art"/></div>
+          <div class="character-preview-slot-text"><div class="character-preview-label">Body</div><div id="character-preview-name-body" class="character-preview-name"/></div>
+          <button id="character-preview-remove-body" class="progression-button character-preview-remove progression-hidden" aria-label="Take off body gear in preview"><span>×</span></button>
+        </div>
+        <div id="character-preview-slot-hands" class="character-preview-slot">
+          <div class="progression-slot character-preview-icon"><div id="character-preview-art-hands" class="progression-art"/></div>
+          <div class="character-preview-slot-text"><div class="character-preview-label">Hands</div><div id="character-preview-name-hands" class="character-preview-name"/></div>
+          <button id="character-preview-remove-hands" class="progression-button character-preview-remove progression-hidden" aria-label="Take off hand gear in preview"><span>×</span></button>
+        </div>
+        <div id="character-preview-slot-feet" class="character-preview-slot">
+          <div class="progression-slot character-preview-icon"><div id="character-preview-art-feet" class="progression-art"/></div>
+          <div class="character-preview-slot-text"><div class="character-preview-label">Feet</div><div id="character-preview-name-feet" class="character-preview-name"/></div>
+          <button id="character-preview-remove-feet" class="progression-button character-preview-remove progression-hidden" aria-label="Take off footwear in preview"><span>×</span></button>
+        </div>
+        <div id="character-preview-slot-back" class="character-preview-slot">
+          <div class="progression-slot character-preview-icon"><div id="character-preview-art-back" class="progression-art"/></div>
+          <div class="character-preview-slot-text"><div class="character-preview-label">Back</div><div id="character-preview-name-back" class="character-preview-name"/></div>
+          <button id="character-preview-remove-back" class="progression-button character-preview-remove progression-hidden" aria-label="Take off back gear in preview"><span>×</span></button>
+        </div>
+      </div>
+
+      <div class="character-preview-stage"><div id="character-preview-view"/></div>
+
+      <div id="character-preview-right" class="character-preview-rail progression-scroll">
+        <div id="character-preview-slot-weapon" class="character-preview-slot">
+          <div class="progression-slot character-preview-icon"><div id="character-preview-art-weapon" class="progression-art"/></div>
+          <div class="character-preview-slot-text"><div class="character-preview-label">Weapon</div><div id="character-preview-name-weapon" class="character-preview-name"/></div>
+          <button id="character-preview-remove-weapon" class="progression-button character-preview-remove progression-hidden" aria-label="Take off weapon in preview"><span>×</span></button>
+        </div>
+        <div id="character-preview-slot-offhand" class="character-preview-slot">
+          <div class="progression-slot character-preview-icon"><div id="character-preview-art-offhand" class="progression-art"/></div>
+          <div class="character-preview-slot-text"><div class="character-preview-label">Offhand</div><div id="character-preview-name-offhand" class="character-preview-name"/></div>
+          <button id="character-preview-remove-offhand" class="progression-button character-preview-remove progression-hidden" aria-label="Take off offhand gear in preview"><span>×</span></button>
+        </div>
+        <div id="character-preview-slot-ride" class="character-preview-slot">
+          <div class="progression-slot character-preview-icon"><div id="character-preview-art-ride" class="progression-art"/></div>
+          <div class="character-preview-slot-text"><div class="character-preview-label">Ride</div><div id="character-preview-name-ride" class="character-preview-name"/></div>
+          <button id="character-preview-remove-ride" class="progression-button character-preview-remove progression-hidden" aria-label="Remove ride from preview"><span>×</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="character-preview-hint">Drag to turn · Wheel to zoom · Double-click to reset the view</div>
+    <div id="character-preview-status" class="progression-hidden"/>
+    <div class="character-preview-footer">
+      <button id="character-preview-reset" class="progression-button" aria-label="Reset preview look and view"><span>Reset</span></button>
+    </div>
+  </div>
+</body>
+</rml>

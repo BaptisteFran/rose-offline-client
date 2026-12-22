@@ -1,0 +1,50 @@
+<rml>
+<head>
+  <title>Event Calendar</title>
+  <link type="text/rcss" href="event_calendar.rcss" />
+</head>
+<body id="event-calendar-root" class="progression-root">
+  <div id="event-calendar-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="event-calendar-titlebar" class="progression-titlebar"><span id="event-calendar-title"/></div>
+    <button id="event-calendar-close" class="progression-button progression-close" aria-label="Close Event Calendar">
+      <span class="progression-close-face"/><span id="event-calendar-close-label" class="progression-button-label"/>
+    </button>
+    <div id="event-calendar-scroll" class="progression-well progression-scroll">
+      <div id="event-calendar-empty" class="progression-empty"/>
+      <div id="event-calendar-content" class="progression-hidden">
+        <div class="calendar-month-row">
+          <button id="event-calendar-prev-month" class="progression-button calendar-month-button" aria-label="Previous month">
+            <span id="event-calendar-prev-label"/>
+          </button>
+          <div id="event-calendar-month"/>
+          <button id="event-calendar-next-month" class="progression-button calendar-month-button" aria-label="Next month">
+            <span id="event-calendar-next-label"/>
+          </button>
+        </div>
+        <div class="calendar-week">
+          <div id="event-calendar-weekday-0" class="calendar-weekday"/>
+          <div id="event-calendar-weekday-1" class="calendar-weekday"/>
+          <div id="event-calendar-weekday-2" class="calendar-weekday"/>
+          <div id="event-calendar-weekday-3" class="calendar-weekday"/>
+          <div id="event-calendar-weekday-4" class="calendar-weekday"/>
+          <div id="event-calendar-weekday-5" class="calendar-weekday"/>
+          <div id="event-calendar-weekday-6" class="calendar-weekday"/>
+        </div>
+        <div id="event-calendar-days"/>
+        <div class="calendar-summary">
+          <div id="event-calendar-status"/>
+          <div id="event-calendar-schedule"/>
+        </div>
+        <div class="calendar-details">
+          <div id="event-calendar-detail-title"/>
+          <div id="event-calendar-detail-description"/>
+          <div id="event-calendar-detail-schedule"/>
+          <div id="event-calendar-detail-active"/>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

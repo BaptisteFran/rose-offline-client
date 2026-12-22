@@ -1,9 +1,13 @@
+use std::time::{Duration, Instant};
+
 use bevy::{
     ecs::query::WorldQuery,
-    prelude::{Entity, EventReader, EventWriter, Query, Res, Time},
+    prelude::{Entity, EventReader, EventWriter, Mut, Query, Res, Time, World},
 };
 
-use rose_data::{AbilityType, AnimationEventFlags, SkillData, StatusEffectType};
+use rose_data::{
+    AbilityType, AnimationEventFlags, SkillData, SkillId, StatusEffectId, StatusEffectType,
+};
 use rose_game_common::components::{
     AbilityValues, HealthPoints, ManaPoints, MoveSpeed, StatusEffects,
 };
@@ -16,9 +20,15 @@ use crate::{
     resources::GameData,
 };
 
-// After 10 seconds, apply skill effects regardless
-#[allow(dead_code)]
-const MAX_SKILL_EFFECT_AGE: f32 = 10.0;
+#[derive(WorldQuery)]
+#[world_query(mutable)]
+struct SkillStatusTarget<'w> {
+    ability_values: &'w AbilityValues,
+    health_points: Option<&'w HealthPoints>,
+    mana_points: Option<&'w ManaPoints>,
+    move_speed: Option<&'w MoveSpeed>,
+    status_effects: &'w mut StatusEffects,
+}
 
 #[derive(WorldQuery)]
 #[world_query(mutable)]
@@ -27,16 +37,14 @@ pub struct SkillEffectTarget<'w> {
     ability_values: &'w AbilityValues,
     health_points: &'w mut HealthPoints,
     mana_points: Option<&'w mut ManaPoints>,
-    move_speed: &'w MoveSpeed,
     pending_skill_effect_list: &'w mut PendingSkillEffectList,
-    status_effects: &'w mut StatusEffects,
 }
 
-fn apply_skill_effect(
+fn apply_timed_skill_effects(
     skill_data: &SkillData,
     game_data: &GameData,
-    time: &Time,
-    target: &mut SkillEffectTargetItem,
+    now: Instant,
+    target: &mut SkillStatusTargetItem,
     caster_intelligence: i32,
     effect_success: [bool; 2],
 ) {
@@ -63,24 +71,38 @@ fn apply_skill_effect(
             } else if let Some(skill_add_ability) =
                 skill_data.add_ability[skill_effect_index].as_ref()
             {
-                // We only need components which can potentially be altered by status effects
-                let ability_value = ability_values_get_value(
-                    skill_add_ability.ability_type,
-                    target.ability_values,
-                    None,
-                    None,
-                    Some(&target.health_points),
-                    None,
-                    None,
-                    target.mana_points.as_ref().map(|x| x.as_ref()),
-                    Some(target.move_speed),
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                )
-                .unwrap_or(0);
+                // Match the server and IngStatus.applySkill: recasts scale from the
+                // pre-buff ability value, not the value after the current buff.
+                let values = target.ability_values;
+                let ability_value = match skill_add_ability.ability_type {
+                    AbilityType::Attack => values.get_base_attack_power(),
+                    AbilityType::Defence => values.get_base_defence(),
+                    AbilityType::Hit => values.get_base_hit(),
+                    AbilityType::Resistance => values.get_base_resistance(),
+                    AbilityType::Avoid => values.get_base_avoid(),
+                    AbilityType::Speed => values.get_base_run_speed() as i32,
+                    AbilityType::AttackSpeed => values.get_base_attack_speed(),
+                    AbilityType::Critical => values.get_base_critical(),
+                    AbilityType::MaxHealth => values.get_base_max_health(),
+                    AbilityType::MaxMana => values.get_base_max_mana(),
+                    ability_type => ability_values_get_value(
+                        ability_type,
+                        values,
+                        None,
+                        None,
+                        target.health_points,
+                        None,
+                        None,
+                        target.mana_points,
+                        target.move_speed,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                    )
+                    .unwrap_or_default(),
+                };
 
                 game_data
                     .ability_value_calculator
@@ -95,9 +117,23 @@ fn apply_skill_effect(
 
             target.status_effects.apply_status_effect(
                 status_effect_data,
-                time.last_update().unwrap() + skill_data.status_effect_duration,
+                now + skill_data.status_effect_duration,
                 adjust_value,
             );
+        }
+    }
+}
+
+fn apply_instant_abilities(
+    skill_data: &SkillData,
+    game_data: &GameData,
+    target: &mut SkillEffectTargetItem,
+    caster_intelligence: i32,
+    effect_success: [bool; 2],
+) {
+    for (skill_effect_index, success) in effect_success.iter().enumerate() {
+        if !success {
+            continue;
         }
 
         let add_ability = skill_data
@@ -140,15 +176,80 @@ fn apply_skill_effect(
     }
 }
 
+pub(super) fn apply_received_skill_effect(
+    world: &mut World,
+    target_entity: Entity,
+    skill_id: SkillId,
+    caster_intelligence: i32,
+    effect_success: [bool; 2],
+    is_immediate: bool,
+) {
+    if !effect_success.iter().any(|success| *success) {
+        return;
+    }
+    let now = world
+        .resource::<Time>()
+        .last_update()
+        .unwrap_or_else(Instant::now);
+    world.resource_scope(|world, game_data: Mut<GameData>| {
+        let Some(skill_data) = game_data.skills.get_skill(skill_id) else {
+            return;
+        };
+        let mut query = world.query::<SkillStatusTarget>();
+        if let Ok(mut target) = query.get_mut(world, target_entity) {
+            apply_timed_skill_effects(
+                skill_data,
+                &game_data,
+                now,
+                &mut target,
+                caster_intelligence,
+                effect_success,
+            );
+        }
+        if is_immediate {
+            let mut query = world.query::<SkillEffectTarget>();
+            if let Ok(mut target) = query.get_mut(world, target_entity) {
+                apply_instant_abilities(
+                    skill_data,
+                    &game_data,
+                    &mut target,
+                    caster_intelligence,
+                    effect_success,
+                );
+            }
+        }
+    });
+}
+
+pub(super) fn apply_received_status(
+    world: &mut World,
+    entity: Entity,
+    status_id: StatusEffectId,
+    value: i32,
+    duration: Duration,
+) {
+    let now = world
+        .resource::<Time>()
+        .last_update()
+        .unwrap_or_else(Instant::now);
+    world.resource_scope(|world, game_data: Mut<GameData>| {
+        if let (Some(mut effects), Some(data)) = (
+            world.get_mut::<StatusEffects>(entity),
+            game_data.status_effects.get_status_effect(status_id),
+        ) {
+            effects.apply_status_effect(data, now + duration, value);
+        }
+    });
+}
+
 pub fn pending_skill_effect_system(
     mut query_caster: Query<(Entity, &mut PendingSkillTargetList)>,
     mut query_target: Query<SkillEffectTarget>,
     mut animation_frame_events: EventReader<AnimationFrameEvent>,
     mut hit_events: EventWriter<HitEvent>,
     game_data: Res<GameData>,
-    time: Res<Time>,
 ) {
-    // Apply skill effects triggered by animation frames
+    // Only the impact flash and instant ability changes wait for the animation.
     for event in animation_frame_events.iter() {
         if !event
             .flags
@@ -187,10 +288,9 @@ pub fn pending_skill_effect_system(
                                 None,
                             ));
 
-                            apply_skill_effect(
+                            apply_instant_abilities(
                                 skill_data,
                                 &game_data,
-                                &time,
                                 &mut target,
                                 pending_skill_effect.caster_intelligence,
                                 pending_skill_effect.effect_success,
@@ -201,33 +301,4 @@ pub fn pending_skill_effect_system(
             }
         }
     }
-
-    // TODO: Apply expired skill effects
-    /*
-    for (caster_entity, mut pending_skill_effect_list) in query_defender.iter_mut() {
-        let mut i = 0;
-        while i < pending_skill_effect_list.len() {
-            let mut pending_skill_effect = &mut pending_skill_effect_list[i];
-            pending_skill_effect.age += delta_time;
-
-            if pending_skill_effect.age > MAX_SKILL_EFFECT_AGE {
-                let pending_skill_effect =
-                    pending_skill_effect_list.remove(i);
-
-                if let Ok((
-                    _,
-                    defender_pending_skill_effect_list,
-                    defender_health_points,
-                    defender_status_effects,
-                    defender_mana_points,
-                    defender_stamina,
-                )) = query_defender.get_mut(pending_skill_target.defender_entity)
-                {
-                }
-            } else {
-                i += 1;
-            }
-        }
-    }
-    */
 }

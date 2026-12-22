@@ -350,21 +350,17 @@ pub fn animation_effect_system(
                             .and_then(|npc_data| npc_data.hand_hit_effect_id)
                     });
 
-                if skill_data.hit_effect_file_id.is_some() {
-                    hit_events.send(HitEvent::with_skill_damage(
-                        event.entity,
-                        target_entity.unwrap_or(event.entity),
-                        skill_data.id,
-                        skill_data.hit_sound_id,
-                    ));
-                } else {
-                    hit_events.send(HitEvent::with_weapon(
-                        event.entity,
-                        target_entity.unwrap_or(event.entity),
-                        weapon_effect_id,
-                        skill_data.hit_sound_id,
-                    ));
+                let mut hit = HitEvent::with_skill_damage(
+                    event.entity,
+                    target_entity.unwrap_or(event.entity),
+                    skill_data.id,
+                    skill_data.hit_sound_id,
+                );
+                if skill_data.hit_effect_file_id.is_none() {
+                    // A fallback weapon effect does not make this a basic attack.
+                    hit.effect_id = weapon_effect_id;
                 }
+                hit_events.send(hit);
             }
         }
 

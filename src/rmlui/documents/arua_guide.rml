@@ -1,0 +1,41 @@
+<rml>
+<head>
+  <title>RoseBrowser Arua Guide</title>
+  <link type="text/rcss" href="arua_guide.rcss" />
+</head>
+<body id="arua-guide-root" class="progression-root">
+  <div id="arua-offer" class="progression-window arua-hidden">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <button id="arua-offer-start" class="progression-button">
+      <span class="arua-mark" aria-hidden="true"/>
+      <span class="arua-offer-copy">
+        <span class="arua-offer-name">Arua’s Fairy</span>
+        <span id="arua-offer-title"/>
+      </span>
+    </button>
+    <button id="arua-offer-dismiss" class="progression-button progression-close" aria-label="Dismiss this suggestion">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+  </div>
+  <div id="arua-step-window" class="progression-window arua-hidden">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="arua-step-titlebar" class="progression-titlebar">
+      <span class="arua-mark" aria-hidden="true"/><span>Arua’s Fairy</span><span id="arua-step-number"/>
+    </div>
+    <div id="arua-step-scroll" class="progression-scroll">
+      <div id="arua-step-title"/>
+      <div id="arua-step-text"/>
+      <div id="arua-step-status" class="arua-hidden"/>
+      <div id="arua-step-hint" class="arua-hidden">Open Dungeon Finder from the minimap on desktop.</div>
+      <div class="arua-step-actions">
+        <button id="arua-step-open" class="progression-button arua-hidden"><span id="arua-step-open-label"/></button>
+        <button id="arua-step-next" class="progression-button"><span id="arua-step-next-label">Next</span></button>
+        <button id="arua-step-pause" class="progression-button"><span>Pause</span></button>
+        <button id="arua-step-all" class="progression-button"><span>All tutorials</span></button>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

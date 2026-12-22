@@ -1,0 +1,39 @@
+<rml>
+<head>
+  <title>RoseBrowser Chat</title>
+  <link type="text/rcss" href="chat.rcss" />
+</head>
+<body id="chat-root">
+  <div id="chat-placement">
+    <div id="chat-dock">
+      <div id="chat-window">
+        <div id="chat-title">Chat</div>
+        <div id="chat-close" class="chat-button" aria-label="Hide chat"><span>X</span></div>
+        <div id="chat-system" class="chat-history" aria-label="System history"></div>
+        <div id="chat-game" class="chat-history" aria-label="Game chat history"></div>
+        <div id="chat-feedback"></div>
+        <div id="chat-tabs">
+          <div id="chat-tab-all" class="chat-button chat-tab chat-selected"><span>All</span></div>
+          <div id="chat-tab-trade" class="chat-button chat-tab chat-disabled" aria-label="Trade (unavailable)" aria-disabled="true">
+            <span class="chat-full-label">Trade</span><span class="chat-short-label">$</span>
+          </div>
+          <div id="chat-tab-clan" class="chat-button chat-tab" aria-label="Clan">
+            <span class="chat-full-label">Clan</span><span class="chat-short-label">&amp;</span>
+          </div>
+          <div id="chat-tab-party" class="chat-button chat-tab" aria-label="Party">
+            <span class="chat-full-label">Party</span><span class="chat-short-label">#</span>
+          </div>
+          <div id="chat-tab-whisper" class="chat-button chat-tab" aria-label="Whisper">
+            <span class="chat-full-label">Whisper</span><span class="chat-short-label">@</span>
+          </div>
+          <div id="chat-tab-discord" class="chat-button chat-tab"><span>Discord</span></div>
+        </div>
+        <div class="chat-compose">
+          <div id="chat-input" aria-label="Message"></div>
+          <div id="chat-send" class="chat-button"><span>Send</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

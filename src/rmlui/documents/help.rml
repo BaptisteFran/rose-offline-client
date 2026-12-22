@@ -1,0 +1,34 @@
+<rml>
+<head>
+  <title>Help</title>
+  <link type="text/rcss" href="help.rcss" />
+</head>
+<body id="help-root" class="progression-root">
+  <div id="help-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="help-titlebar" class="progression-titlebar">Help</div>
+    <button id="help-close" class="progression-button progression-close" aria-label="Close Help">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div class="help-toolbar">
+      <div class="progression-tabs help-tabs">
+        <button id="help-tab-tips" class="progression-button progression-tab active"><span>Tips</span></button>
+        <button id="help-tab-controls" class="progression-button progression-tab"><span>Controls</span></button>
+      </div>
+      <button id="help-tutorials" class="progression-button"><span>Fairy Tutorials</span></button>
+    </div>
+    <div id="help-tips" class="progression-well">
+      <div id="help-tip-count"/>
+      <div class="help-columns">
+        <div id="help-list" class="progression-scroll"/>
+        <div id="help-detail" class="progression-scroll">
+          <div id="help-tip-category" class="help-heading"/>
+          <div id="help-tip-text"/>
+        </div>
+      </div>
+    </div>
+    <div id="help-controls" class="progression-well progression-scroll progression-hidden"/>
+  </div>
+</body>
+</rml>

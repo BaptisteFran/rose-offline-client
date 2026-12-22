@@ -1,0 +1,127 @@
+<rml>
+<head>
+  <title>RoseBrowser Pets</title>
+  <link type="text/rcss" href="pets.rcss" />
+</head>
+<body id="pets-root" class="progression-root">
+  <div id="pets-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="pets-titlebar" class="progression-titlebar"><span>Pets</span></div>
+    <button id="pets-close" class="progression-button progression-close" aria-label="Close Pets">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+
+    <div id="pets-notice" class="progression-scroll pets-note pets-notice progression-hidden" />
+
+    <div id="pets-main" class="progression-viewports">
+      <div class="pets-flow pets-toolbar">
+        <button id="pets-refresh" class="progression-button pets-button"><span>Refresh pets</span></button>
+        <button id="pets-hatch" class="progression-button progression-learn pets-button disabled"><span>Hatch an egg…</span></button>
+      </div>
+      <div id="pets-roster" class="progression-tabs pets-roster progression-hidden" />
+      <div id="pets-scroll" class="progression-well progression-scroll pets-scroll">
+        <div id="pets-status" class="pets-note pets-notice">No pet list received yet.</div>
+        <div id="pets-details" class="progression-hidden">
+          <div class="pets-summary">
+            <div id="pets-portrait" aria-hidden="true">
+              <div class="pets-toe pets-toe-left"/><div class="pets-toe pets-toe-right"/>
+              <div class="pets-toe pets-toe-inner-left"/><div class="pets-toe pets-toe-inner-right"/>
+              <div class="pets-paw-pad"/>
+            </div>
+            <div class="pets-identity">
+              <div id="pets-name" />
+              <div id="pets-species" class="pets-note" />
+              <div id="pets-state" />
+            </div>
+          </div>
+
+          <div class="pets-stat"><span>Affinity</span><div id="pets-hearts" /><span id="pets-affinity" /></div>
+          <div class="pets-stat"><span>Mood</span><div class="pets-meter"><div id="pets-mood-fill" /></div><span id="pets-mood" /></div>
+          <div class="pets-stat"><span>Tension</span><div class="pets-meter"><div id="pets-tension-fill" /></div><span id="pets-tension" /></div>
+          <div class="pets-flow pets-travel">
+            <div>Leg strength <span id="pets-leg" /></div>
+            <div>Explorations <span id="pets-explorations" /></div>
+            <div>Distance <span id="pets-distance" /></div>
+          </div>
+          <div class="pets-stat pets-status-row"><span>Food</span><div id="pets-food" /></div>
+          <div class="pets-stat pets-status-row"><span>Bath</span><div id="pets-bath-status" /></div>
+          <div id="pets-active-actions" class="pets-flow">
+            <button id="pets-feed" class="progression-button pets-button"><span>Feed…</span></button>
+            <button id="pets-bath" class="progression-button pets-button"><span>Bathe</span></button>
+            <button id="pets-explore" class="progression-button pets-button"><span>Explore…</span></button>
+          </div>
+          <div id="pets-explore-hint" class="pets-note progression-hidden">Raise your pet's affinity before exploring.</div>
+          <div class="pets-care pets-flow">
+            <button id="pets-deposit" class="progression-button pets-button"><span>Leave with Sicru</span></button>
+            <button id="pets-withdraw" class="progression-button pets-button"><span>Take back from Sicru</span></button>
+            <button id="pets-rename" class="progression-button pets-button"><span>Rename…</span></button>
+            <div id="pets-care-hint" class="pets-note" />
+          </div>
+
+          <div class="pets-section-heading pets-flow">
+            <div class="pets-section-title">Clothes and accessories</div>
+            <button id="pets-equip" class="progression-button pets-button"><span>Equip…</span></button>
+          </div>
+          <div class="pets-equipment">
+            <div class="pets-gear">
+              <div class="progression-slot pets-gear-slot"><div id="pets-gear-fallback-0" class="progression-art-fallback"/><div id="pets-gear-art-0" class="progression-art"/></div>
+              <div class="pets-gear-label">Clothes</div><div id="pets-gear-name-0" class="pets-note" />
+              <button id="pets-unequip-0" class="progression-button pets-button"><span>Take off</span></button>
+            </div>
+            <div class="pets-gear">
+              <div class="progression-slot pets-gear-slot"><div id="pets-gear-fallback-1" class="progression-art-fallback"/><div id="pets-gear-art-1" class="progression-art"/></div>
+              <div class="pets-gear-label">Head</div><div id="pets-gear-name-1" class="pets-note" />
+              <button id="pets-unequip-1" class="progression-button pets-button"><span>Take off</span></button>
+            </div>
+            <div class="pets-gear">
+              <div class="progression-slot pets-gear-slot"><div id="pets-gear-fallback-2" class="progression-art-fallback"/><div id="pets-gear-art-2" class="progression-art"/></div>
+              <div class="pets-gear-label">Back</div><div id="pets-gear-name-2" class="pets-note" />
+              <button id="pets-unequip-2" class="progression-button pets-button"><span>Take off</span></button>
+            </div>
+            <div class="pets-gear">
+              <div class="progression-slot pets-gear-slot"><div id="pets-gear-fallback-3" class="progression-art-fallback"/><div id="pets-gear-art-3" class="progression-art"/></div>
+              <div class="pets-gear-label">Other</div><div id="pets-gear-name-3" class="pets-note" />
+              <button id="pets-unequip-3" class="progression-button pets-button"><span>Take off</span></button>
+            </div>
+          </div>
+
+          <div class="progression-tabs pets-collection-tabs">
+            <button id="pets-poses" class="progression-button progression-tab pets-tab active"><span>Poses</span></button>
+            <button id="pets-dances" class="progression-button progression-tab pets-tab"><span>Dances</span></button>
+            <button id="pets-skills" class="progression-button progression-tab pets-tab"><span>Skills</span></button>
+            <button id="pets-pouch" class="progression-button progression-tab pets-tab"><span>Pouch</span></button>
+          </div>
+          <div id="pets-collection" />
+        </div>
+      </div>
+    </div>
+
+    <div id="pets-picker" class="progression-viewports progression-hidden">
+      <div id="pets-picker-title" class="pets-mode-title" />
+      <div id="pets-picker-scroll" class="progression-well progression-scroll pets-scroll">
+        <div class="pets-note">Choose an item from your regular inventory.</div>
+        <div id="pets-picker-list" />
+      </div>
+      <div class="pets-flow pets-footer">
+        <button id="pets-picker-back" class="progression-button pets-button"><span>Back</span></button>
+      </div>
+    </div>
+
+    <div id="pets-confirmation" class="progression-viewports progression-hidden">
+      <div id="pets-confirm-scroll" class="progression-well progression-scroll pets-scroll">
+        <div id="pets-confirm-title" class="pets-mode-title" />
+        <div id="pets-confirm-source" />
+        <div id="pets-confirm-error" class="pets-note pets-error" />
+      </div>
+      <div id="pets-name-row" class="pets-flow progression-hidden">
+        <span>Name</span><div id="pets-name-editor"><span id="pets-name-value" /></div>
+      </div>
+      <div class="pets-flow pets-footer">
+        <button id="pets-confirm" class="progression-button progression-learn pets-button disabled"><span id="pets-confirm-label" /></button>
+        <button id="pets-cancel" class="progression-button pets-button"><span>Cancel</span></button>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

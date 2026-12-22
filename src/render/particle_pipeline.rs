@@ -1,6 +1,6 @@
 use bevy::{
     app::prelude::*,
-    asset::{load_internal_asset, Assets, Handle, HandleUntyped},
+    asset::{Assets, Handle, HandleUntyped},
     core_pipeline::core_3d::Transparent3d,
     ecs::{
         prelude::*,
@@ -33,7 +33,7 @@ use std::{collections::HashMap, num::NonZeroU64, ops::Range};
 
 use crate::render::{
     particle_render_data::ParticleRenderBillboardType, particle_render_data::ParticleRenderData,
-    ParticleMaterial,
+    shader_assets::register_shader, ParticleMaterial,
 };
 
 pub const PARTICLE_SHADER_HANDLE: HandleUntyped =
@@ -43,12 +43,7 @@ pub struct ParticleRenderPlugin;
 
 impl Plugin for ParticleRenderPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            PARTICLE_SHADER_HANDLE,
-            "shaders/particle.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, PARTICLE_SHADER_HANDLE);
 
         app.add_systems(
             PostUpdate,

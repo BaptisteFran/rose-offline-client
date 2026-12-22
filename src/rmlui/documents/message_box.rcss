@@ -1,0 +1,28 @@
+/* Modal messagebox.html, above both the RmlUi scene and native panels. */
+#message-box-root {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 5;
+}
+#message-box-layer {
+  position: absolute; top: 0; left: 0; z-index: 0;
+  width: 1px; height: 1px; pointer-events: none;
+}
+#message-box-backdrop {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;
+  background-color: #00000090; pointer-events: auto;
+}
+#message-box-window {
+  position: relative; z-index: 2; padding: 8px;
+  width: 334px; max-width: 95%; max-height: 90%;
+}
+#message-box-message {
+  display: block; flex: 0 1 auto; margin: 0;
+  padding: 9px 10px; border-radius: 0;
+  font-size: 15px; line-height: 20px; white-space: pre-wrap; word-break: break-word;
+}
+#message-box-actions { display: flex; flex: 0 0 auto; gap: 6px; margin-top: 7px; }
+#message-box-actions > button { flex: 1 1 0px; height: 44px; font-size: 14px; }
+#message-box-actions > .message-box-hidden { display: none; }
+#message-box-actions > .message-box-focused { border: 2px #dfce9b; }
+.rose-classic #message-box-actions > button { height: 30px; font-size: 13px; }
+.rose-classic #message-box-actions > .message-box-focused { border-color: #ccc; }

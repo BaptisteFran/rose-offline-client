@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use bevy::{
     app::prelude::*,
-    asset::{load_internal_asset, Assets, Handle, HandleUntyped},
+    asset::{Assets, Handle, HandleUntyped},
     core_pipeline::core_3d::Transparent3d,
     ecs::{
         prelude::*,
@@ -35,6 +35,8 @@ use std::{collections::HashMap, ops::Range};
 
 use crate::resources::RenderConfiguration;
 
+use super::shader_assets::register_shader;
+
 pub const TRAIL_EFFECT_SHADER_HANDLE: HandleUntyped =
     HandleUntyped::weak_from_u64(Shader::TYPE_UUID, 3042057527543835453);
 
@@ -42,12 +44,7 @@ pub struct TrailEffectRenderPlugin;
 
 impl Plugin for TrailEffectRenderPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            TRAIL_EFFECT_SHADER_HANDLE,
-            "shaders/trail_effect.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, TRAIL_EFFECT_SHADER_HANDLE);
 
         app.add_systems(Update, (initialise_trail_effects,));
         app.add_systems(PostUpdate, (update_trail_effects,));

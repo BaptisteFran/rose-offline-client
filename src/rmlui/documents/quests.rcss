@@ -1,0 +1,132 @@
+#quests-titlebar > span { pointer-events: none; }
+
+.quests-toolbar, .quests-footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+.quests-toolbar { flex-wrap: wrap; margin-bottom: 8px; }
+#quests-count, #quests-timer { flex: 1 1 auto; min-width: 0; color: #dfce9b; }
+#quests-toggle-tracker { height: 26px; gap: 6px; padding: 0 7px; }
+.quests-check {
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  border: 1px #dfce9b94;
+  border-radius: 3px;
+  background-color: #041e24cc;
+  line-height: 13px;
+  font-size: 11px;
+  text-align: center;
+}
+.quests-tick { visibility: hidden; }
+.checked .quests-tick { visibility: visible; }
+
+/* The scissor renderer can clip these square viewports without a clip mask. */
+#quests-list, #quests-items-scroll, #quests-detail-scroll {
+  display: block;
+  box-sizing: border-box;
+  margin-top: 0;
+  border-radius: 0;
+}
+#quests-list {
+  flex: 0 1 130px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 4px;
+}
+#quests-list.quests-list-empty { flex-grow: 1; margin-bottom: 0; }
+.quests-row { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
+.quests-select {
+  display: flex;
+  flex: 1 1 0px;
+  min-width: 0;
+  height: 25px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  align-items: center;
+  background-color: transparent;
+  border-left: 2px transparent;
+  color: #f5edda;
+  line-height: 17px;
+  text-align: left;
+  cursor: pointer;
+  tab-index: auto;
+}
+.quests-select > span {
+  flex: 1 1 0px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.quests-select:hover, .quests-select:focus, .quests-select.active {
+  border-left-color: #dfce9b;
+  background-color: #55978a45;
+  color: #fff3cc;
+}
+.quests-track { flex: 0 0 24px; height: 22px; }
+
+.quests-detail { display: flex; flex: 1 1 0px; min-height: 0; gap: 6px; }
+#quests-items-scroll { flex: 0 0 104px; padding: 5px; }
+.quests-items { display: flex; flex-wrap: wrap; gap: 4px; }
+.quests-item { cursor: default; }
+.quests-item:hover { border-color: #dfce9b94; }
+.quests-item .slot-count {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 12px;
+  padding: 0 2px;
+  background-color: #141414b3;
+  color: white;
+  text-align: center;
+  font-size: 11px;
+  line-height: 14px;
+  pointer-events: none;
+}
+#quests-detail-scroll { padding: 8px 10px; }
+#quests-name {
+  margin-bottom: 6px;
+  color: #ffd682;
+  font-family: Georgia;
+  font-size: 16px;
+  line-height: 20px;
+  word-break: break-word;
+}
+.quests-paragraph, .quests-objective { line-height: 17px; white-space: pre-wrap; word-break: break-word; }
+.quests-paragraph { margin-bottom: 6px; }
+.quests-caption { margin-bottom: 5px; color: #dfce9b; font-size: 12px; font-weight: bold; }
+#quests-objectives-title { padding-top: 4px; border-top: 1px #dfce9b47; }
+.quests-objective { margin-bottom: 2px; color: #d3e2dd; }
+.quests-objective.done { color: #a7e8a7; }
+
+#quests-footer { margin-top: 8px; }
+#quests-timer { word-break: break-word; }
+#quests-abandon { flex: 0 0 100px; height: 26px; }
+
+/* Shared Classic chrome is appended by the host; keep the list's yellow selection. */
+.rose-classic #quests-count, .rose-classic #quests-timer, .rose-classic .quests-caption,
+.rose-classic .quests-select, .rose-classic .quests-objective { color: white; }
+.rose-classic .quests-select:hover, .rose-classic .quests-select:focus, .rose-classic .quests-select.active {
+  border-left-color: transparent;
+  background-color: #282828a6;
+  color: yellow;
+}
+.rose-classic .quests-check { border-color: #777; background-color: #28282866; }
+.rose-classic .quests-item:hover { border-color: #aaa; }
+.rose-classic #quests-name { color: white; font-family: Tahoma; font-weight: bold; }
+.rose-classic #quests-objectives-title { border-top-color: #777; }
+.rose-classic .quests-objective.done { color: #a7e8a7; }
+
+@media (max-height: 340px) {
+  #quests-titlebar { height: 36px; margin-bottom: 4px; padding: 6px 40px 5px 12px; }
+  #quests-close { width: 32px; height: 32px; }
+  #quests-close .progression-close-face { top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 11px; }
+  .quests-toolbar, #quests-list { margin-bottom: 4px; }
+  #quests-list { flex-basis: 76px; }
+  #quests-footer { margin-top: 4px; }
+}

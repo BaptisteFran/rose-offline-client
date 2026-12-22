@@ -1,0 +1,161 @@
+/* Web roulette artwork, packed in the server's symbol order. */
+@spritesheet rose-roulette {
+  src: ?rose-roulette-atlas;
+  rose-roulette-zuly:   0px  0px 64px 64px;
+  rose-roulette-mall:  64px  0px 64px 64px;
+  rose-roulette-union: 128px 0px 64px 64px;
+  rose-roulette-jelly:  0px 64px 64px 64px;
+  rose-roulette-moon:  64px 64px 64px 64px;
+  rose-roulette-rose: 128px 64px 64px 64px;
+}
+.roulette-art-zuly { decorator: image(rose-roulette-zuly); }
+.roulette-art-mall { decorator: image(rose-roulette-mall); }
+.roulette-art-union { decorator: image(rose-roulette-union); }
+.roulette-art-jelly { decorator: image(rose-roulette-jelly); }
+.roulette-art-moon { decorator: image(rose-roulette-moon); }
+.roulette-art-rose { decorator: image(rose-roulette-rose); }
+
+/* The expanded map also has a Roulette button. */
+#roulette-root { z-index: 1.6; }
+#roulette-titlebar {
+  display: flex;
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 19px;
+  word-break: break-word;
+}
+#roulette-title { min-width: 0; pointer-events: none; }
+
+#roulette-scroll {
+  display: block;
+  margin-top: 0;
+  padding: 7px;
+  border-radius: 0;
+  word-break: break-word;
+}
+
+.roulette-cabinet {
+  margin-bottom: 7px;
+  padding: 6px;
+  border: 2px #a8772e;
+  border-radius: 7px;
+  background-color: #460e12;
+  decorator: vertical-gradient(#782020 #460e12);
+  color: #ffebc8;
+  text-align: center;
+}
+#roulette-marquee {
+  margin-bottom: 5px;
+  color: #ffd66e;
+  font-size: 15px;
+  font-weight: bold;
+  line-height: 19px;
+  letter-spacing: 2px;
+}
+.roulette-reels {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 4px;
+  background-color: #1e0a0a;
+}
+.roulette-reel {
+  flex: 1 1 0px;
+  min-width: 0;
+  border: 2px #9a8175;
+  border-radius: 3px;
+  background-color: #faf8f0;
+  decorator: vertical-gradient(#bab0a6 #faf8f0);
+  color: #341a16;
+}
+.roulette-reel.won { border-color: #ffd250; decorator: vertical-gradient(#d5af63 #fff2ca); }
+.roulette-reel-view { height: 76px; overflow: hidden; }
+/* One tile high so a percentage translation always follows the tile height. */
+.roulette-strip { height: 100%; pointer-events: none; }
+.roulette-tile { height: 100%; box-sizing: border-box; padding: 5px 3px 4px; }
+.roulette-symbol {
+  width: 38px;
+  max-width: 100%;
+  height: 38px;
+  margin: 0 auto 2px;
+}
+.roulette-reel-name { font-size: 11px; font-weight: bold; line-height: 13px; }
+.roulette-payline {
+  position: absolute;
+  top: 31px;
+  right: 3px;
+  left: 3px;
+  height: 2px;
+  background-color: #bf312c9c;
+  pointer-events: none;
+}
+#roulette-result { margin-top: 5px; font-weight: bold; }
+#roulette-result.won { color: #ffd66e; }
+#roulette-result.jackpot { font-size: 15px; line-height: 19px; }
+#roulette-balance { margin-top: 2px; color: #ffdfaf; font-size: 12px; }
+
+.roulette-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.roulette-actions .progression-button {
+  flex: 1 1 125px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 3px 6px;
+  line-height: 16px;
+  white-space: normal;
+  word-break: break-word;
+}
+.roulette-actions .progression-button > span { min-width: 0; }
+/* A press begun on a disabled button must not become a request when it enables. */
+.roulette-actions .progression-button.disabled { pointer-events: none; }
+#roulette-spin { font-weight: bold; }
+#roulette-status, #roulette-notice { margin-top: 5px; text-align: center; }
+#roulette-status.ready { color: #ffd25a; font-weight: bold; }
+#roulette-notice { color: #ffdaa8; }
+
+#roulette-paytable { margin-top: 7px; padding-top: 4px; border-top: 1px #dfce9b47; }
+#roulette-paytable-title { margin-bottom: 4px; color: #bbd0c8; font-size: 12px; text-align: center; }
+.roulette-prize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+  padding: 2px 4px;
+  background-color: #041d2380;
+}
+.roulette-prize-match {
+  display: flex;
+  flex: 1 1 120px;
+  min-width: 0;
+  gap: 4px;
+  align-items: center;
+}
+.roulette-prize-icon { flex: 0 0 20px; height: 20px; }
+.roulette-prize-match > span { min-width: 0; }
+.roulette-prize-amount { flex: 1 1 120px; min-width: 0; color: #ffe0ac; text-align: right; }
+.roulette-prize.locked { opacity: 0.6; }
+#roulette-union-note { padding-top: 3px; color: #bbd0c8; font-size: 12px; text-align: center; }
+
+.rose-classic #roulette-paytable { border-color: #777; }
+.rose-classic .roulette-prize { background-color: #17171780; }
+.rose-classic #roulette-paytable-title, .rose-classic #roulette-union-note { color: #ccc; }
+
+@media (max-width: 330px) {
+  #roulette-scroll { padding: 4px; }
+  .roulette-cabinet { padding: 4px; }
+  .roulette-reels { gap: 2px; padding: 3px; }
+  .roulette-reel { border-width: 1px; }
+  .roulette-tile { padding-left: 1px; padding-right: 1px; }
+  .roulette-symbol { width: 32px; height: 32px; }
+  .roulette-payline { top: 25px; }
+  .roulette-reel-name { font-size: 10px; line-height: 11px; }
+}
+@media (max-height: 390px) {
+  #roulette-titlebar { height: 36px; margin-bottom: 4px; padding-left: 9px; padding-right: 38px; }
+  #roulette-close { width: 32px; height: 32px; }
+  #roulette-close .progression-close-face { top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 11px; }
+}

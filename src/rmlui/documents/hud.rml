@@ -1,0 +1,105 @@
+<rml>
+<head>
+  <title>RoseBrowser HUD</title>
+  <link type="text/rcss" href="hud.rcss" />
+</head>
+<body id="rose-hud">
+  <div id="hud-player">
+    <div class="hud-level-badge">
+      <div class="hud-hex hud-level-halo"><div class="hud-hex-top"/><div class="hud-hex-middle"/><div class="hud-hex-bottom"/></div>
+      <div class="hud-hex hud-level-rim"><div class="hud-hex-top"/><div class="hud-hex-middle"/><div class="hud-hex-bottom"/></div>
+      <div class="hud-hex hud-level-edge"><div class="hud-hex-top"/><div class="hud-hex-middle"/><div class="hud-hex-bottom"/></div>
+      <div class="hud-hex hud-level-well">
+        <div class="hud-hex-top"/><div class="hud-hex-middle"/><div class="hud-level-well-shade"/><div class="hud-hex-bottom"/>
+      </div>
+      <div id="hud-player-level" class="hud-heading"></div>
+    </div>
+    <div id="hud-player-bars">
+      <div id="hud-player-name" class="hud-heading"></div>
+      <div id="hud-player-hp" class="hud-gauge hud-player-resource">
+        <div id="hud-player-hp-fill" class="hud-gauge-fill"/>
+        <div class="hud-gauge-values">
+          <div id="hud-player-hp-value" class="hud-gauge-value"/>
+          <div class="hud-gauge-separator">|</div>
+          <div id="hud-player-hp-percent" class="hud-gauge-percent"/>
+        </div>
+      </div>
+      <div id="hud-player-mp" class="hud-gauge hud-player-resource">
+        <div id="hud-player-mp-fill" class="hud-gauge-fill"/>
+        <div class="hud-gauge-values">
+          <div id="hud-player-mp-value" class="hud-gauge-value"/>
+          <div class="hud-gauge-separator">|</div>
+          <div id="hud-player-mp-percent" class="hud-gauge-percent"/>
+        </div>
+      </div>
+      <div id="hud-player-xp" class="hud-gauge">
+        <div class="hud-xp-divisions">
+          <div/><div/><div/><div/><div/><div/><div/><div/><div/><div/>
+        </div>
+        <div id="hud-player-xp-fill" class="hud-gauge-fill"/>
+      </div>
+      <div id="hud-player-flourish"/>
+    </div>
+    <div id="hud-player-ammo"><div id="hud-player-ammo-icon"/></div>
+    <div id="hud-player-buffs"/>
+  </div>
+
+  <div id="hud-target" class="hud-floating hud-hidden">
+    <div class="hud-floating-wash"><div class="hud-wash-left"/><div class="hud-wash-right"/></div>
+    <div class="hud-floating-heading">
+      <div id="hud-target-name" class="hud-heading"/>
+      <div id="hud-target-level" class="hud-heading"/>
+    </div>
+    <div id="hud-target-hp" class="hud-gauge hud-floating-gauge">
+      <div class="hud-well-upper"/><div class="hud-well-lower"/>
+      <div id="hud-target-hp-fill" class="hud-gauge-fill"/>
+      <div class="hud-gauge-values">
+        <div id="hud-target-hp-value" class="hud-gauge-value"/>
+        <div class="hud-gauge-separator">|</div>
+        <div id="hud-target-hp-percent" class="hud-gauge-percent"/>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud-summon" class="hud-floating hud-hidden">
+    <div class="hud-floating-wash"><div class="hud-wash-left"/><div class="hud-wash-right"/></div>
+    <div class="hud-floating-heading"><div id="hud-summon-label" class="hud-heading"/></div>
+    <div id="hud-summon-gauge" class="hud-gauge hud-floating-gauge">
+      <div class="hud-well-upper"/><div class="hud-well-lower"/>
+      <div id="hud-summon-fill" class="hud-gauge-fill"/>
+      <div class="hud-gauge-values">
+        <div id="hud-summon-value" class="hud-gauge-value"/>
+        <div class="hud-gauge-separator">|</div>
+        <div id="hud-summon-percent" class="hud-gauge-percent"/>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud-quest-tracker" class="hud-hidden">
+    <div id="hud-quest-drag"/>
+    <div id="hud-quest-close">X</div>
+    <div id="hud-quest-list">
+      <div id="hud-quest-1" class="hud-quest-row hud-hidden">
+        <div class="hud-quest-marker"/>
+        <div id="hud-quest-1-title" class="hud-quest-title hud-heading"/>
+        <div id="hud-quest-1-objectives"/>
+      </div>
+      <div id="hud-quest-2" class="hud-quest-row hud-hidden">
+        <div class="hud-quest-marker"/>
+        <div id="hud-quest-2-title" class="hud-quest-title hud-heading"/>
+        <div id="hud-quest-2-objectives"/>
+      </div>
+      <div id="hud-quest-3" class="hud-quest-row hud-hidden">
+        <div class="hud-quest-marker"/>
+        <div id="hud-quest-3-title" class="hud-quest-title hud-heading"/>
+        <div id="hud-quest-3-objectives"/>
+      </div>
+      <div id="hud-quest-4" class="hud-quest-row hud-hidden">
+        <div class="hud-quest-marker"/>
+        <div id="hud-quest-4-title" class="hud-quest-title hud-heading"/>
+        <div id="hud-quest-4-objectives"/>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

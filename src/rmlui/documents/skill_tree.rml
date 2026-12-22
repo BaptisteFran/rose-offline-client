@@ -1,0 +1,31 @@
+<rml>
+<head>
+  <title>RoseBrowser Skill Tree</title>
+  <link type="text/rcss" href="skill_tree.rcss" />
+</head>
+<body id="skill-tree-root" class="progression-root">
+  <div id="skill-tree-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="skill-tree-titlebar" class="progression-titlebar">Skill Tree</div>
+    <div id="skill-tree-close" class="progression-button progression-close">
+      <div class="progression-close-face"/><div class="progression-button-label">X</div>
+    </div>
+    <div id="skill-tree-points" class="progression-points"/>
+    <div class="progression-tabs">
+      <div id="skill-tree-branch-0" class="progression-button progression-tab skill-tree-branch"><div id="skill-tree-branch-0-label" class="progression-button-label"/></div>
+      <div id="skill-tree-branch-1" class="progression-button progression-tab skill-tree-branch"><div id="skill-tree-branch-1-label" class="progression-button-label"/></div>
+      <div id="skill-tree-branch-2" class="progression-button progression-tab skill-tree-branch"><div id="skill-tree-branch-2-label" class="progression-button-label"/></div>
+      <div id="skill-tree-branch-3" class="progression-button progression-tab skill-tree-branch"><div id="skill-tree-branch-3-label" class="progression-button-label"/></div>
+    </div>
+    <div class="progression-well">
+      <div id="skill-tree-scroll" class="progression-viewports">
+        <div id="skill-tree-pane-0" class="progression-scroll skill-tree-pane"><div id="skill-tree-nodes-0"/></div>
+        <div id="skill-tree-pane-1" class="progression-scroll skill-tree-pane progression-hidden"><div id="skill-tree-nodes-1"/></div>
+        <div id="skill-tree-pane-2" class="progression-scroll skill-tree-pane progression-hidden"><div id="skill-tree-nodes-2"/></div>
+        <div id="skill-tree-pane-3" class="progression-scroll skill-tree-pane progression-hidden"><div id="skill-tree-nodes-3"/></div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

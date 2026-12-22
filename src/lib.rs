@@ -3,6 +3,7 @@
 #![allow(dead_code)] // Bug in encase, fixed in 0.11.1 but we are stuck on old version
 
 use animation::RoseAnimationPlugin;
+use anyhow::{bail, Context, Result};
 use bevy::{
     core_pipeline::{bloom::BloomSettings, clear_color::ClearColor},
     ecs::event::Events,
@@ -20,8 +21,8 @@ use bevy::{
 use bevy_egui::{egui, EguiContexts, EguiSet};
 use bevy_rapier3d::plugin::PhysicsSet;
 use enum_map::{enum_map, EnumMap};
-use exe_resource_loader::{ExeResourceCursor, ExeResourceLoader};
-use rose_data::{CharacterMotionDatabaseOptions, NpcDatabaseOptions, ZoneId};
+use exe_resource_loader::{CursorFileLoader, ExeResourceCursor, ExeResourceLoader};
+use rose_data::ZoneId;
 use rose_file_readers::{
     AruaVfsIndex, HostFilesystemDevice, IrosePhVfsIndex, LtbFile, StbFile, TitanVfsIndex, VfsIndex,
     VirtualFilesystem, VirtualFilesystemDevice, ZscFile,
@@ -35,8 +36,10 @@ use std::{
 };
 
 pub mod animation;
+mod asset_source;
 pub mod audio;
 pub mod bundles;
+mod client_catalogs;
 pub mod components;
 pub mod effect_loader;
 pub mod events;
@@ -45,13 +48,18 @@ pub mod model_loader;
 pub mod protocol;
 pub mod render;
 pub mod resources;
+mod rmlui;
+pub mod rosebrowser_features;
 pub mod scripting;
+mod shared_catalogs;
 pub mod systems;
 pub mod ui;
 pub mod vfs_asset_io;
 pub mod zms_asset_loader;
 pub mod zone_loader;
 
+use asset_pack::{AssetPackKey, AssetPackSet, EncryptedAssetPack};
+use asset_source::{AssetDirectory, CLIENT_CATALOGS_PREFIX, SHARED_CATALOGS_PREFIX};
 use audio::OddioPlugin;
 use events::{
     BankEvent, CharacterSelectEvent, ChatboxEvent, ClanDialogEvent, ClientEntityEvent,
@@ -62,7 +70,7 @@ use events::{
     ZoneEvent,
 };
 use model_loader::ModelLoader;
-use render::{DamageDigitMaterial, RoseRenderPlugin};
+use render::{graphics_options, DamageDigitMaterial, GraphicsOptions, RoseRenderPlugin};
 use resources::{
     load_ui_resources, run_network_thread, ui_requested_cursor_apply_system, update_ui_resources,
     AppState, AutoLogin, ClientEntityList, DamageDigitsSpawner, DebugRenderConfig, GameData,
@@ -70,7 +78,13 @@ use resources::{
     RenderConfiguration, SelectedTarget, ServerConfiguration, SoundCache, SoundConfig,
     SpecularTexture, VfsResource, WorldTime, ZoneTime,
 };
+pub use rose_asset_pack as asset_pack;
+use rosebrowser_features::RoseBrowserFeaturesPlugin;
 use scripting::RoseScriptingPlugin;
+use systems::rosebrowser_controls::{
+    rosebrowser_controls_system, rosebrowser_prepare_input_system, rosebrowser_wasd_system,
+    sync_native_keyboard_focus, RoseBrowserInput,
+};
 use systems::{
     ability_values_system, animation_effect_system, animation_sound_system, auto_login_system,
     background_music_system, character_model_add_collider_system, character_model_blink_system,
@@ -123,6 +137,7 @@ use zone_loader::{zone_loader_system, ZoneLoader, ZoneLoaderAsset};
 #[serde(default)]
 pub struct AccountConfig {
     pub username: String,
+    #[serde(skip_serializing)]
     pub password: String,
 }
 
@@ -168,16 +183,91 @@ pub enum FilesystemDeviceConfig {
     IrosePh(String),
 }
 
-#[derive(Default, Deserialize, Serialize, Clone)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(default)]
 pub struct FilesystemConfig {
     #[serde(skip)]
     pub config_path: String,
     pub devices: Vec<FilesystemDeviceConfig>,
+    pub shared_catalogs: PathBuf,
+    pub client_catalogs: PathBuf,
+    pub item_icon_sheets: Option<PathBuf>,
+    #[serde(skip)]
+    pack_vfs: Option<Arc<VirtualFilesystem>>,
+}
+
+impl Default for FilesystemConfig {
+    fn default() -> Self {
+        Self {
+            config_path: String::new(),
+            devices: Vec::new(),
+            shared_catalogs: "../rose-offline/rose-data-json/content".into(),
+            client_catalogs: "../rosebrowser/content".into(),
+            item_icon_sheets: None,
+            pack_vfs: None,
+        }
+    }
 }
 
 impl FilesystemConfig {
+    pub fn mount_asset_pack(&mut self, pack: EncryptedAssetPack) {
+        self.pack_vfs = Some(Arc::new(VirtualFilesystem::new(vec![Box::new(pack)])));
+    }
+
+    /// Mounts full packs followed by their patches as a single authenticated snapshot.
+    /// A failed mount leaves the current VFS unchanged.
+    pub fn mount_asset_packs<'a>(
+        &mut self,
+        pack_paths: impl IntoIterator<Item = &'a Path>,
+        key: &AssetPackKey,
+    ) -> Result<()> {
+        let snapshot = AssetPackSet::open(pack_paths, key)?;
+        self.pack_vfs = Some(Arc::new(VirtualFilesystem::new(vec![Box::new(snapshot)])));
+        Ok(())
+    }
+
+    pub(crate) fn pack_vfs(&self) -> Option<&VirtualFilesystem> {
+        self.pack_vfs.as_deref()
+    }
+
+    pub(crate) fn shared_assets(&self) -> AssetDirectory<'_> {
+        match self.pack_vfs() {
+            Some(vfs) => AssetDirectory::Packed(vfs, SHARED_CATALOGS_PREFIX),
+            None => AssetDirectory::Loose(&self.shared_catalogs),
+        }
+    }
+
+    pub(crate) fn client_assets(&self) -> AssetDirectory<'_> {
+        match self.pack_vfs() {
+            Some(vfs) => AssetDirectory::Packed(vfs, CLIENT_CATALOGS_PREFIX),
+            None => AssetDirectory::Loose(&self.client_catalogs),
+        }
+    }
+
+    fn game_vfs(&self) -> Result<Arc<VirtualFilesystem>> {
+        #[cfg(feature = "packed-assets")]
+        anyhow::ensure!(
+            self.pack_vfs.is_some(),
+            "This build requires --asset-pack and --asset-key-file"
+        );
+        self.create_virtual_filesystem()
+            .context("No game data; specify --asset-pack, --data-path or --data-idx")
+    }
+
+    fn item_icon_sheets_dir(&self) -> PathBuf {
+        self.item_icon_sheets.clone().unwrap_or_else(|| {
+            self.client_catalogs
+                .parent()
+                .unwrap_or_else(|| Path::new(""))
+                .join("client/img/icons")
+        })
+    }
+
     pub fn create_virtual_filesystem(&self) -> Option<Arc<VirtualFilesystem>> {
+        // Mounted packs never fall back to loose data, including devices from config.toml.
+        if let Some(vfs) = &self.pack_vfs {
+            return Some(vfs.clone());
+        }
         let mut vfs_devices: Vec<Box<dyn VirtualFilesystemDevice + Send + Sync>> = Vec::new();
         for device_config in self.devices.iter() {
             match device_config {
@@ -266,6 +356,13 @@ impl FilesystemConfig {
 pub struct ServerConfig {
     pub ip: String,
     pub port: u16,
+    pub ws_url: Option<String>,
+    pub ws_origin: Option<String>,
+    pub ws_port_offset: u16,
+
+    pub web_login_url: Option<String>,
+    pub mall_donation_url: Option<String>,
+    pub clan_mark_origin: Option<String>,
 }
 
 impl Default for ServerConfig {
@@ -273,6 +370,13 @@ impl Default for ServerConfig {
         Self {
             ip: "127.0.0.1".into(),
             port: 29000,
+            ws_url: None,
+            ws_origin: None,
+            ws_port_offset: 1,
+
+            web_login_url: None,
+            mall_donation_url: None,
+            clan_mark_origin: None,
         }
     }
 }
@@ -310,6 +414,9 @@ pub struct GraphicsConfig {
     #[serde(skip)]
     pub resolutions: Vec<(u32, u32)>,
     pub mode: GraphicsModeConfig,
+    pub options: GraphicsOptions,
+    pub immersive_weather_enabled: bool,
+    pub weather_lightning_enabled: bool,
     pub passthrough_terrain_textures: bool,
     pub trail_effect_duration_multiplier: f32,
     pub disable_vsync: bool,
@@ -323,6 +430,9 @@ impl Default for GraphicsConfig {
                 width: 1920.0,
                 height: 1080.0,
             },
+            options: GraphicsOptions::default(),
+            immersive_weather_enabled: false,
+            weather_lightning_enabled: false,
             passthrough_terrain_textures: false,
             trail_effect_duration_multiplier: 1.0,
             disable_vsync: false,
@@ -399,8 +509,9 @@ pub fn save_config(config: &Config, path: &Path) {
 
     if let Err(error) = std::fs::write(path, &toml_string) {
         println!(
-            "Failed to write configuration from {} with error: {}",
-            toml_string, error,
+            "Failed to write configuration to {} with error: {}",
+            path.display(),
+            error,
         );
     }
 }
@@ -411,15 +522,15 @@ pub struct SystemsConfig {
     pub add_custom_systems: Option<Box<dyn FnOnce(&mut App)>>,
 }
 
-pub fn run_game(config: &Config, systems_config: SystemsConfig) {
-    run_client(config, AppState::GameLogin, systems_config);
+pub fn run_game(config: &Config, systems_config: SystemsConfig) -> Result<()> {
+    run_client(config, AppState::GameLogin, systems_config)
 }
 
-pub fn run_model_viewer(config: &Config) {
-    run_client(config, AppState::ModelViewer, SystemsConfig::default());
+pub fn run_model_viewer(config: &Config) -> Result<()> {
+    run_client(config, AppState::ModelViewer, SystemsConfig::default())
 }
 
-pub fn run_zone_viewer(config: &Config, zone_id: Option<ZoneId>) {
+pub fn run_zone_viewer(config: &Config, zone_id: Option<ZoneId>) -> Result<()> {
     run_client(
         config,
         AppState::ZoneViewer,
@@ -433,7 +544,39 @@ pub fn run_zone_viewer(config: &Config, zone_id: Option<ZoneId>) {
             })),
             ..Default::default()
         },
-    );
+    )
+}
+
+#[cfg(feature = "packed-assets")]
+const UI_FONT_PATH: &str = "fonts/Ubuntu-M.ttf";
+
+#[cfg(feature = "packed-assets")]
+#[derive(Resource)]
+struct PackedUiFont(Vec<u8>);
+
+#[cfg(feature = "packed-assets")]
+fn init_packed_native_data(vfs: &VirtualFilesystem) -> Result<()> {
+    client_catalogs::init_packed_dungeon_maps(vfs)?;
+    rosebrowser_features::init_packed_assets(vfs)?;
+    Ok(())
+}
+
+pub fn check_assets(config: &Config) -> Result<()> {
+    let vfs = config.filesystem.game_vfs()?;
+    #[cfg(feature = "packed-assets")]
+    {
+        init_packed_native_data(&vfs)?;
+        asset_source::read_native_asset(&vfs, UI_FONT_PATH)?;
+        render::load_packed_shaders(&vfs)?;
+        #[cfg(feature = "rmlui")]
+        rmlui::check_pack_assets(&vfs)?;
+    }
+    rosebrowser_features::achievement_titles::TitleCatalog::load(
+        config.filesystem.shared_assets(),
+    )?;
+    let data = load_game_data_irose(&config.filesystem, &vfs)?;
+    load_model_indexes(vfs, &data, None)?;
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, SystemSet)]
@@ -458,16 +601,26 @@ enum UiSystemSets {
     Ui,
     UiLast,
     UiDebug,
+    #[cfg(feature = "rmlui")]
+    UiPresentation,
 }
 
-fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsConfig) {
-    let virtual_filesystem =
-        if let Some(virtual_filesystem) = config.filesystem.create_virtual_filesystem() {
-            virtual_filesystem
-        } else {
-            log::error!("No filesystem devices");
-            return;
-        };
+fn run_client(
+    config: &Config,
+    app_state: AppState,
+    mut systems_config: SystemsConfig,
+) -> Result<()> {
+    let virtual_filesystem = config.filesystem.game_vfs()?;
+    #[cfg(feature = "packed-assets")]
+    init_packed_native_data(&virtual_filesystem)?;
+    let game_data = match config.game.data_version.as_str() {
+        "irose" => Some(load_game_data_irose(
+            &config.filesystem,
+            &virtual_filesystem,
+        )?),
+        "custom" => None,
+        unknown => bail!("Unknown game data version {unknown}"),
+    };
 
     let (window_width, window_height) =
         if let GraphicsModeConfig::Window { width, height } = config.graphics.mode {
@@ -477,6 +630,12 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
         };
 
     let mut app = App::new();
+    #[cfg(feature = "packed-assets")]
+    {
+        let font = asset_source::read_native_asset(&virtual_filesystem, UI_FONT_PATH)?;
+        app.insert_resource(PackedUiFont(font))
+            .insert_resource(render::load_packed_shaders(&virtual_filesystem)?);
+    }
 
     // Must Initialise asset server before asset plugin
     app.insert_resource(VfsResource {
@@ -502,7 +661,7 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
                 })
                 .set(bevy::window::WindowPlugin {
                     primary_window: Some(Window {
-                        title: "rose-offline-client".to_string(),
+                        title: "Rose Portal".to_string(),
                         present_mode: if config.graphics.disable_vsync {
                             bevy::window::PresentMode::Immediate
                         } else {
@@ -557,6 +716,7 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
         .add_asset::<ZmsMaterialNumFaces>()
         .add_asset::<ZoneLoaderAsset>()
         .init_asset_loader::<ExeResourceLoader>()
+        .init_asset_loader::<CursorFileLoader>()
         .add_asset::<ExeResourceCursor>()
         .init_asset_loader::<DialogLoader>()
         .add_asset::<Dialog>()
@@ -577,8 +737,16 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
             RoseAnimationPlugin,
             RoseRenderPlugin,
             RoseScriptingPlugin,
+            RoseBrowserFeaturesPlugin,
             DebugInspectorPlugin,
         ));
+
+    graphics_options::install(&mut app);
+    let shared_assets = config.filesystem.shared_assets();
+    rosebrowser_features::install_mobility(&mut app, shared_assets);
+    app.insert_resource(
+        rosebrowser_features::achievement_titles::TitleCatalog::load(shared_assets)?,
+    );
 
     if config.auto_login.enabled {
         app.insert_resource(AutoLogin {
@@ -632,7 +800,7 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
 
     app.add_systems(
         Update,
-        (free_camera_system, orbit_camera_system).in_set(GameSystemSets::UpdateCamera),
+        free_camera_system.in_set(GameSystemSets::UpdateCamera),
     );
 
     app.insert_resource(NameTagCache::default()).add_systems(
@@ -663,8 +831,8 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
                     .after(animation_effect_system)
                     .before(spawn_effect_system),
                 pending_damage_system
-                    .after(animation_effect_system)
-                    .after(projectile_system),
+                    .after(hit_event_system)
+                    .before(command_system),
                 pending_skill_effect_system
                     .after(animation_effect_system)
                     .after(projectile_system),
@@ -683,9 +851,10 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
             (
                 update_ui_resources,
                 spawn_effect_system,
-                move_destination_effect_system.after(game_mouse_input_system),
+                move_destination_effect_system.after(rosebrowser_wasd_system),
                 npc_idle_sound_system,
                 name_tag_system,
+                systems::update_custom_clan_marks_system,
                 name_tag_visibility_system.after(game_mouse_input_system),
                 name_tag_update_color_system,
                 world_time_system,
@@ -700,11 +869,6 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
     app.add_systems(
         PostUpdate,
         ui_requested_cursor_apply_system.after(EguiSet::ProcessOutput),
-    );
-
-    app.add_systems(
-        Update,
-        ui_item_drop_name_system.in_set(UiSystemSets::UiFirst),
     );
 
     app.add_systems(
@@ -834,7 +998,7 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
         Update,
         (
             character_select_system,
-            character_select_input_system,
+            character_select_input_system.after(UiSystemSets::UiFirst),
             character_select_models_system,
             character_select_event_system,
         )
@@ -856,7 +1020,14 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
     );
 
     // Game
+    app.add_systems(
+        Update,
+        ui::ui_chat_bubble_system
+            .in_set(UiSystemSets::UiFirst)
+            .run_if(in_state(AppState::Game)),
+    );
     app.init_resource::<UiStateDragAndDrop>()
+        .init_resource::<RoseBrowserInput>()
         .init_resource::<UiStateWindows>()
         .init_resource::<UiStateDebugWindows>()
         .init_resource::<ClientEntityList>()
@@ -885,7 +1056,9 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
     app.add_systems(
         Update,
         (
-            ability_values_system,
+            ability_values_system
+                .before(UiSystemSets::Ui)
+                .before(passive_recovery_system),
             clan_system,
             command_system
                 .after(npc_model_update_system)
@@ -904,7 +1077,6 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
             status_effect_system,
             passive_recovery_system,
             quest_trigger_system,
-            game_mouse_input_system.after(GameSystemSets::Ui),
             sound_trigger_system,
         )
             .run_if(in_state(AppState::Game)),
@@ -914,34 +1086,75 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
         Update,
         (
             (
-                ui_bank_system,
-                ui_chatbox_system,
-                ui_character_info_system,
-                ui_clan_system,
-                ui_create_clan_system,
-                ui_inventory_system,
-                ui_game_menu_system.after(ui_character_info_system),
-                ui_hotbar_system,
-                ui_minimap_system,
-                ui_npc_store_system,
+                ui_bank_system
+                    .after(conversation_dialog_system)
+                    .before(ui_inventory_system),
+                ui_chatbox_system.after(ui_game_menu_system),
+                ui_character_info_system.after(ui_game_menu_system),
+                ui_clan_system.after(ui_game_menu_system),
+                ui_create_clan_system.after(ui_clan_system),
+                ui_inventory_system.after(ui_game_menu_system),
+                ui_game_menu_system,
+                ui_hotbar_system
+                    .after(ui_inventory_system)
+                    .after(ui_skill_list_system)
+                    .after(conversation_dialog_system),
+                ui_minimap_system.after(ui_game_menu_system),
+                ui_npc_store_system.after(ui_inventory_system),
                 ui_party_system,
                 ui_party_option_system,
-                ui_personal_store_system,
+                ui_personal_store_system.after(ui_inventory_system),
                 ui_player_info_system,
             ),
             (
-                ui_quest_list_system,
+                ui_quest_list_system.after(ui_player_info_system),
                 ui_respawn_system,
-                ui_selected_target_system,
-                ui_skill_list_system,
-                ui_skill_tree_system,
-                ui_settings_system,
+                ui_selected_target_system.after(ui_player_info_system),
+                ui_skill_list_system.after(ui_game_menu_system),
+                ui_skill_tree_system.after(ui_skill_list_system),
+                ui_settings_system.after(ui_game_menu_system),
                 ui_status_effects_system,
-                conversation_dialog_system,
+                conversation_dialog_system
+                    .after(ui_chatbox_system)
+                    .after(command_system)
+                    .after(system_func_event_system),
             ),
         )
             .run_if(in_state(AppState::Game))
             .in_set(UiSystemSets::Ui),
+    );
+
+    app.add_systems(
+        PreUpdate,
+        (
+            sync_native_keyboard_focus,
+            rosebrowser_prepare_input_system.run_if(in_state(AppState::Game)),
+        )
+            .chain()
+            .after(EguiSet::ProcessInput)
+            .before(EguiSet::BeginFrame),
+    );
+    app.add_systems(
+        Update,
+        (
+            rosebrowser_controls_system
+                .after(GameSystemSets::Ui)
+                .after(ui_exit_system),
+            (
+                game_mouse_input_system,
+                rosebrowser_wasd_system,
+                ui_item_drop_name_system,
+            )
+                .chain()
+                .after(orbit_camera_system),
+        )
+            .run_if(in_state(AppState::Game)),
+    );
+    app.add_systems(
+        Update,
+        orbit_camera_system
+            .after(GameSystemSets::Ui)
+            .after(rosebrowser_controls_system),
     );
 
     if !systems_config.disable_player_command_system {
@@ -949,12 +1162,15 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
             Update,
             (player_command_system
                 .after(cooldown_system)
-                .after(game_mouse_input_system),)
+                .after(rosebrowser_wasd_system),)
                 .run_if(in_state(AppState::Game)),
         );
     }
 
-    app.add_systems(PostUpdate, ui_drag_and_drop_system);
+    app.add_systems(
+        PostUpdate,
+        ui_drag_and_drop_system.before(EguiSet::ProcessOutput),
+    );
 
     // Setup network
     let (network_thread_tx, network_thread_rx) =
@@ -994,13 +1210,13 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
         unknown => panic!("Unknown game ui version {}", unknown),
     };
 
-    match config.game.data_version.as_str() {
-        "irose" => {
-            app.add_systems(Startup, load_game_data_irose);
-        }
-        "custom" => {}
-        unknown => panic!("Unknown game data version {}", unknown),
-    };
+    if let Some(game_data) = game_data {
+        app.world.resource::<AssetServer>().add_loader(ZoneLoader {
+            zone_list: game_data.zone_list.clone(),
+        });
+        app.insert_resource(SoundCache::new(game_data.sounds.len()))
+            .insert_resource(game_data);
+    }
 
     app.configure_sets(
         PostUpdate,
@@ -1033,6 +1249,8 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
             UiSystemSets::Ui,
             UiSystemSets::UiLast,
             UiSystemSets::UiDebug,
+            #[cfg(feature = "rmlui")]
+            UiSystemSets::UiPresentation,
         )
             .chain()
             .in_set(GameSystemSets::Ui),
@@ -1043,109 +1261,51 @@ fn run_client(config: &Config, app_state: AppState, mut systems_config: SystemsC
         (GameSystemSets::UpdateCamera, GameSystemSets::Ui).chain(),
     );
 
+    #[cfg(feature = "rmlui")]
+    rmlui::install(&mut app);
+
     app.run();
 
     network_thread_tx.send(NetworkThreadMessage::Exit).ok();
     network_thread.join().ok();
+    Ok(())
 }
 
 fn load_game_data_irose(
-    mut commands: Commands,
-    vfs_resource: Res<VfsResource>,
-    asset_server: Res<AssetServer>,
-) {
-    let string_database = rose_data_irose::get_string_database(&vfs_resource.vfs, 1)
-        .expect("Failed to load string database");
+    filesystem: &FilesystemConfig,
+    vfs: &VirtualFilesystem,
+) -> Result<GameData> {
+    let shared = shared_catalogs::SharedCatalogs::load(filesystem.shared_assets(), vfs)?;
+    let content = filesystem.client_assets();
+    let (zone_list, pvp_zones) =
+        client_catalogs::get_zone_list(content, shared.string_database.clone())?;
 
-    let items = Arc::new(
-        rose_data_irose::get_item_database(&vfs_resource.vfs, string_database.clone())
-            .expect("Failed to load item database"),
-    );
-    let npcs = Arc::new(
-        rose_data_irose::get_npc_database(
-            &vfs_resource.vfs,
-            string_database.clone(),
-            &NpcDatabaseOptions {
-                load_frame_data: false,
-            },
-        )
-        .expect("Failed to load npc database"),
-    );
-    let skills = Arc::new(
-        rose_data_irose::get_skill_database(&vfs_resource.vfs, string_database.clone())
-            .expect("Failed to load skill database"),
-    );
-    let character_motion_database = Arc::new(
-        rose_data_irose::get_character_motion_database(
-            &vfs_resource.vfs,
-            &CharacterMotionDatabaseOptions {
-                load_frame_data: false,
-            },
-        )
-        .expect("Failed to load character motion list"),
-    );
-    let zone_list = Arc::new(
-        rose_data_irose::get_zone_list(&vfs_resource.vfs, string_database.clone())
-            .expect("Failed to load zone list"),
-    );
-    let sounds = rose_data_irose::get_sound_database(&vfs_resource.vfs)
-        .expect("Failed to load sound database");
-
-    asset_server.add_loader(ZoneLoader {
-        zone_list: zone_list.clone(),
-    });
-
-    commands.insert_resource(SoundCache::new(sounds.len()));
-
-    commands.insert_resource(GameData {
+    Ok(GameData {
         ability_value_calculator: rose_game_irose::data::get_ability_value_calculator(
-            items.clone(),
-            skills.clone(),
-            npcs.clone(),
+            shared.items.clone(),
+            shared.skills.clone(),
+            shared.npcs.clone(),
         ),
         animation_event_flags: rose_data_irose::get_animation_event_flags(),
-        character_motion_database,
-        client_strings: rose_data_irose::get_client_strings(string_database.clone())
-            .expect("Failed to load client strings"),
+        character_motion_database: shared.character_motion_database,
+        client_strings: client_catalogs::get_client_strings(shared.string_database.clone())?,
         data_decoder: rose_data_irose::get_data_decoder(),
-        effect_database: rose_data_irose::get_effect_database(&vfs_resource.vfs)
-            .expect("Failed to load effect database"),
-        items,
-        job_class: Arc::new(
-            rose_data_irose::get_job_class_database(&vfs_resource.vfs, string_database.clone())
-                .expect("Failed to load job class database"),
-        ),
-        npcs,
-        quests: Arc::new(
-            rose_data_irose::get_quest_database(&vfs_resource.vfs, string_database.clone())
-                .expect("Failed to load quest database"),
-        ),
-        skills,
-        skybox: rose_data_irose::get_skybox_database(&vfs_resource.vfs)
-            .expect("Failed to load skybox database"),
-        sounds,
-        status_effects: Arc::new(
-            rose_data_irose::get_status_effect_database(&vfs_resource.vfs, string_database.clone())
-                .expect("Failed to load status effect database"),
-        ),
-        string_database,
-        zone_list,
-        ltb_event: vfs_resource
-            .vfs
-            .read_file::<LtbFile, _>("3DDATA/EVENT/ULNGTB_CON.LTB")
-            .expect("Failed to load event language file"),
-        zsc_event_object: vfs_resource
-            .vfs
-            .read_file::<ZscFile, _>("3DDATA/SPECIAL/EVENT_OBJECT.ZSC")
-            .expect("Failed to load 3DDATA/SPECIAL/EVENT_OBJECT.ZSC"),
-        zsc_special_object: vfs_resource
-            .vfs
-            .read_file::<ZscFile, _>("3DDATA/SPECIAL/LIST_DECO_SPECIAL.ZSC")
-            .expect("Failed to load 3DDATA/SPECIAL/LIST_DECO_SPECIAL.ZSC"),
-        stb_morph_object: vfs_resource
-            .vfs
-            .read_file::<StbFile, _>("3DDATA/STB/LIST_MORPH_OBJECT.STB")
-            .expect("Failed to load 3DDATA/STB/LIST_MORPH_OBJECT.STB"),
+        effect_database: client_catalogs::get_effect_database(content, vfs)?,
+        items: shared.items,
+        job_class: shared.job_class,
+        npcs: shared.npcs,
+        quests: shared.quests,
+        skills: shared.skills,
+        skybox: client_catalogs::get_skybox_database(content, vfs)?,
+        sounds: shared.sounds,
+        status_effects: shared.status_effects,
+        string_database: shared.string_database,
+        zone_list: Arc::new(zone_list),
+        pvp_zones,
+        ltb_event: vfs.read_file::<LtbFile, _>("3DDATA/EVENT/ULNGTB_CON.LTB")?,
+        zsc_event_object: vfs.read_file::<ZscFile, _>("3DDATA/SPECIAL/EVENT_OBJECT.ZSC")?,
+        zsc_special_object: vfs.read_file::<ZscFile, _>("3DDATA/SPECIAL/LIST_DECO_SPECIAL.ZSC")?,
+        stb_morph_object: vfs.read_file::<StbFile, _>("3DDATA/STB/LIST_MORPH_OBJECT.STB")?,
         character_select_positions: vec![
             Transform::from_translation(Vec3::new(5205.0, 1.0, -5205.0))
                 .with_rotation(Quat::from_xyzw(0.0, 1.0, 0.0, 0.0))
@@ -1163,7 +1323,28 @@ fn load_game_data_irose(
                 .with_rotation(Quat::from_xyzw(0.0, 1.0, 0.0, 0.0))
                 .with_scale(Vec3::new(1.5, 1.5, 1.5)),
         ],
-    });
+    })
+}
+
+fn load_model_indexes(
+    vfs: Arc<VirtualFilesystem>,
+    data: &GameData,
+    asset_server: Option<&AssetServer>,
+) -> Result<ModelLoader> {
+    ModelLoader::new(
+        vfs,
+        data.character_motion_database.clone(),
+        data.effect_database.clone(),
+        data.items.clone(),
+        data.npcs.clone(),
+        asset_server
+            .map(|server| server.load("3DDATA/EFFECT/TRAIL.DDS"))
+            .unwrap_or_default(),
+        asset_server
+            .map(|server| server.load("ETC/SPECULAR_SPHEREMAP.DDS"))
+            .unwrap_or_default(),
+    )
+    .context("failed to load model indexes from the game data")
 }
 
 fn load_common_game_data(
@@ -1173,22 +1354,15 @@ fn load_common_game_data(
     asset_server: Res<AssetServer>,
     mut damage_digit_materials: ResMut<Assets<DamageDigitMaterial>>,
     mut egui_context: EguiContexts,
+    #[cfg(feature = "packed-assets")] mut packed_ui_font: ResMut<PackedUiFont>,
 ) {
     commands.insert_resource(SpecularTexture {
         image: asset_server.load("ETC/SPECULAR_SPHEREMAP.DDS"),
     });
 
     commands.insert_resource(
-        ModelLoader::new(
-            vfs_resource.vfs.clone(),
-            game_data.character_motion_database.clone(),
-            game_data.effect_database.clone(),
-            game_data.items.clone(),
-            game_data.npcs.clone(),
-            asset_server.load("3DDATA/EFFECT/TRAIL.DDS"),
-            asset_server.load("ETC/SPECULAR_SPHEREMAP.DDS"),
-        )
-        .expect("Failed to create model loader"),
+        load_model_indexes(vfs_resource.vfs.clone(), &game_data, Some(&asset_server))
+            .unwrap_or_else(|error| panic!("{error:#}")),
     );
 
     commands.spawn((
@@ -1206,12 +1380,19 @@ fn load_common_game_data(
         &asset_server,
         &mut damage_digit_materials,
     ));
+    commands.insert_resource(ui::ChatBubbleTextures::load(
+        &vfs_resource.vfs,
+        &asset_server,
+        &mut egui_context,
+    ));
+
+    #[cfg(feature = "packed-assets")]
+    let font = egui::FontData::from_owned(std::mem::take(&mut packed_ui_font.0));
+    #[cfg(not(feature = "packed-assets"))]
+    let font = egui::FontData::from_static(include_bytes!("fonts/Ubuntu-M.ttf"));
 
     let mut fonts = egui::FontDefinitions::default();
-    fonts.font_data.insert(
-        "Ubuntu-M".to_owned(),
-        egui::FontData::from_static(include_bytes!("fonts/Ubuntu-M.ttf")),
-    );
+    fonts.font_data.insert("Ubuntu-M".to_owned(), font);
 
     fonts
         .families
@@ -1220,4 +1401,120 @@ fn load_common_game_data(
         .insert(0, "Ubuntu-M".to_owned());
 
     egui_context.ctx_mut().set_fonts(fonts);
+}
+
+#[cfg(test)]
+mod asset_pack_tests {
+    use super::*;
+    use asset_pack::create_pack;
+    use rose_file_readers::VfsFile;
+    use std::fs;
+
+    const KEY: AssetPackKey = [7; 32];
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            let id = rand::random::<u64>();
+            let path = std::env::temp_dir().join(format!("rose-client-packs-{id:016x}"));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+
+        fn pack(&self, name: &str, virtual_path: &str, key: &AssetPackKey) -> PathBuf {
+            let output = self.0.join(format!("{name}.pack"));
+            let source = self.0.join(name);
+            fs::write(&source, name.as_bytes()).unwrap();
+            create_pack(&output, key, vec![(virtual_path.into(), source)]).unwrap();
+            output
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn mounts_disjoint_packs_without_loose_fallback() {
+        let dir = TempDir::new();
+        let base = dir.pack("base", "3DDATA/STB/ITEMS.STB", &KEY);
+        let catalogs = dir.pack("catalogs", "ROSEPORTAL/CATALOGS/SHARED/items.json", &KEY);
+        fs::write(dir.0.join("LOOSE.JSON"), b"loose").unwrap();
+        let mut config = FilesystemConfig {
+            devices: vec![FilesystemDeviceConfig::Directory(
+                dir.0.to_string_lossy().into_owned(),
+            )],
+            shared_catalogs: dir.0.clone(),
+            client_catalogs: dir.0.clone(),
+            ..Default::default()
+        };
+        assert!(config
+            .create_virtual_filesystem()
+            .unwrap()
+            .exists("loose.json"));
+
+        config
+            .mount_asset_packs([base.as_path(), catalogs.as_path()], &KEY)
+            .unwrap();
+        let vfs = config.create_virtual_filesystem().unwrap();
+        assert!(matches!(
+            vfs.open_file("3ddata/stb/items.stb").unwrap(),
+            VfsFile::Buffer(data) if data.as_slice() == b"base"
+        ));
+        assert_eq!(
+            config
+                .shared_assets()
+                .read("items.json")
+                .unwrap()
+                .as_slice(),
+            b"catalogs"
+        );
+        assert!(!vfs.exists("loose.json"));
+        assert!(config.shared_assets().read("LOOSE.JSON").is_err());
+        assert!(config.client_assets().read("LOOSE.JSON").is_err());
+    }
+
+    #[test]
+    fn rejects_duplicate_normalized_paths_without_replacing_mount() {
+        let dir = TempDir::new();
+        let first = dir.pack("first", "3ddata/textures/Straße.dds", &KEY);
+        let second = dir.pack("second", "3DDATA/TEXTURES/STRASSE.DDS", &KEY);
+        let mut config = FilesystemConfig::default();
+        config.mount_asset_pack(EncryptedAssetPack::open(&first, &KEY).unwrap());
+        let original = config.create_virtual_filesystem().unwrap();
+
+        let error = config
+            .mount_asset_packs([first.as_path(), second.as_path()], &KEY)
+            .unwrap_err();
+        let message = error.to_string();
+        assert!(
+            message.contains("Duplicate asset-pack path 3DDATA/TEXTURES/STRASSE.DDS"),
+            "{message}"
+        );
+        assert!(
+            message.contains("first.pack") && message.contains("second.pack"),
+            "{message}"
+        );
+        assert!(Arc::ptr_eq(
+            &original,
+            &config.create_virtual_filesystem().unwrap()
+        ));
+    }
+
+    #[test]
+    fn rejects_mount_if_any_index_cannot_authenticate() {
+        let dir = TempDir::new();
+        let first = dir.pack("first", "first.stb", &KEY);
+        let second = dir.pack("second", "second.stb", &[8; 32]);
+        let mut config = FilesystemConfig::default();
+
+        let error = config
+            .mount_asset_packs([first.as_path(), second.as_path()], &KEY)
+            .unwrap_err();
+        assert!(format!("{error:#}").contains("asset-pack index authentication failed"));
+        assert!(config.pack_vfs().is_none());
+    }
 }

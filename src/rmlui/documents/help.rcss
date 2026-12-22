@@ -1,0 +1,58 @@
+.help-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 3px;
+}
+.help-tabs { flex: 1 1 110px; }
+.help-toolbar .progression-button { height: 28px; }
+#help-tutorials { padding: 0 8px; margin-bottom: 3px; }
+#help-tips, #help-controls { margin: -1px 3px 1px; border-radius: 0; }
+#help-tip-count {
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border-bottom: 1px #dfce9b47;
+  color: #bbd0c8;
+}
+.help-columns { display: flex; flex: 1 1 0px; min-height: 0; }
+#help-list { flex: 0 0 41%; min-width: 0; border-right: 1px #dfce9b47; }
+#help-detail, #help-controls { padding: 8px; word-break: break-word; }
+.help-heading { margin: 4px 0; color: #ffe0ac; font-weight: bold; }
+#help-list .help-heading { padding: 4px 8px; background-color: #051d21a6; }
+.help-tip {
+  width: 100%;
+  height: auto;
+  min-height: 24px;
+  padding: 4px 8px;
+  justify-content: flex-start;
+  border-width: 0 0 1px;
+  border-color: #dfce9b33;
+  border-radius: 0;
+  background-color: transparent;
+  decorator: none;
+  line-height: 16px;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+}
+.help-tip > span { min-width: 0; }
+.help-control-line { padding: 3px 0; }
+.help-heading:not(:first-child) { margin-top: 12px; }
+.rose-classic #help-list .help-heading { background-color: #383838; }
+.rose-classic .help-tip:not(.active):not(:hover):not(:focus) {
+  background-color: transparent;
+  decorator: none;
+  border-color: #7778;
+}
+@media (max-width: 380px) {
+  .help-columns { flex-direction: column; }
+  #help-list { flex: 1 1 0px; border-right-width: 0; border-bottom: 1px #dfce9b47; }
+}
+@media (max-height: 320px) {
+  #help-titlebar { height: 36px; margin-bottom: 4px; padding: 7px 40px 6px 10px; }
+  #help-close { width: 32px; height: 32px; }
+  #help-close .progression-close-face { top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 11px; }
+}

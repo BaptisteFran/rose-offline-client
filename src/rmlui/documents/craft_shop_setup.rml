@@ -1,0 +1,42 @@
+<rml>
+<head>
+  <title>Craft Shop</title>
+  <link type="text/rcss" href="artisan.rcss" />
+</head>
+<body id="artisan-root" class="progression-root">
+  <div id="artisan-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="artisan-titlebar" class="progression-titlebar"><span id="artisan-title">Craft Shop</span></div>
+    <button id="artisan-close" class="progression-button progression-close" aria-label="Close Craft Shop">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="artisan-workshop" class="progression-well artisan-view">
+      <div id="artisan-workshop-note" class="progression-scroll artisan-note artisan-note-scroll"/>
+      <div id="artisan-shop-fields">
+        <div class="artisan-field-row">
+          <span class="artisan-shop-label">Title:</span>
+          <div id="artisan-shop-title-field" class="artisan-field" aria-label="Shop title"><span id="artisan-shop-title-value" class="artisan-field-value"/></div>
+        </div>
+        <div class="artisan-field-row">
+          <span class="artisan-shop-label">Price per craft:</span>
+          <div id="artisan-shop-price-field" class="artisan-field" aria-label="Price per craft in Zuly"><span id="artisan-shop-price-value" class="artisan-field-value"/></div>
+          <span>Zuly</span>
+        </div>
+        <div class="artisan-hint">Customers bring materials and pay for each attempt, even if it fails. Your skill and stats set the odds; you earn Zuly and crafting EXP even while away.</div>
+      </div>
+      <div id="artisan-shop-offers-label" class="artisan-section-label">Crafts offered</div>
+      <div id="artisan-offer-list" class="progression-scroll artisan-list"/>
+      <div class="artisan-actions">
+        <button id="artisan-open-shop" class="progression-button progression-learn disabled"><span>Open Shop</span></button>
+        <button id="artisan-offline" class="progression-button progression-hidden"><span>Offline Vending</span></button>
+        <button id="artisan-stop-shop" class="progression-button progression-hidden"><span>Close Shop</span></button>
+        <button id="artisan-offline-confirm" class="progression-button progression-learn progression-hidden"><span>Confirm Offline</span></button>
+        <button id="artisan-offline-cancel" class="progression-button progression-hidden"><span>Back</span></button>
+        <button id="artisan-workshop-cancel" class="progression-button"><span>Cancel</span></button>
+      </div>
+    </div>
+    <div id="artisan-status" class="progression-scroll artisan-note-scroll progression-hidden"/>
+  </div>
+</body>
+</rml>

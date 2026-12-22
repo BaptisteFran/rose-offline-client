@@ -1,0 +1,33 @@
+<rml>
+<head>
+  <title>Dungeon Leaderboard</title>
+  <link type="text/rcss" href="dungeon_leaderboard.rcss" />
+</head>
+<body id="dungeon-leaderboard-root" class="progression-root">
+  <div id="dungeon-leaderboard-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="dungeon-leaderboard-titlebar" class="progression-titlebar"><span>Dungeon Leaderboard</span></div>
+    <button id="dungeon-leaderboard-close" class="progression-button progression-close" aria-label="Close Dungeon Leaderboard">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="dungeon-leaderboard-content" class="progression-well progression-scroll">
+      <div id="dungeon-leaderboard-name"/>
+      <div id="dungeon-leaderboard-header" class="leaderboard-row progression-hidden">
+        <div class="leaderboard-rank">Rank</div>
+        <div class="leaderboard-time">Time</div>
+        <div class="leaderboard-deaths">Deaths</div>
+        <div class="leaderboard-size">Size</div>
+        <div class="leaderboard-group">Group</div>
+        <div class="leaderboard-date">Date (UTC)</div>
+      </div>
+      <div id="dungeon-leaderboard-results">
+        <div class="progression-empty">Waiting for the leaderboard…</div>
+      </div>
+    </div>
+    <div class="leaderboard-footer">
+      <button id="dungeon-leaderboard-refresh" class="progression-button" aria-label="Refresh leaderboard"><span>Refresh</span></button>
+    </div>
+  </div>
+</body>
+</rml>

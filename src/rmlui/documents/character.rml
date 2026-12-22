@@ -1,0 +1,189 @@
+<rml>
+<head>
+  <title>RoseBrowser Character</title>
+  <link type="text/rcss" href="character.rcss" />
+</head>
+<body id="character-root" class="progression-root">
+  <div id="character-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="character-titlebar" class="progression-titlebar">Character</div>
+    <div id="character-close" class="progression-button progression-close">
+      <div class="progression-close-face"/><div class="progression-button-label">X</div>
+    </div>
+    <div id="character-scroll" class="progression-scroll">
+      <div class="character-overview">
+        <div class="character-overview-column">
+          <div class="character-row">
+            <div class="character-label">Name</div>
+            <div class="character-value"><div id="character-name" class="character-readout"/></div>
+          </div>
+          <div class="character-level-job">
+            <div class="character-row character-level-row">
+              <div class="character-label">Level</div>
+              <div class="character-value"><div id="character-level" class="character-readout"/></div>
+            </div>
+            <div class="character-row character-job-row">
+              <div class="character-label">Job</div>
+              <div class="character-value"><div id="character-job" class="character-readout"/></div>
+            </div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Clan</div>
+            <div class="character-value"><div id="character-clan" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">HP</div>
+            <div id="character-hp" class="character-gauge">
+              <div id="character-hp-fill" class="character-gauge-fill"/>
+              <div id="character-hp-value" class="character-gauge-number"/>
+              <div id="character-hp-percent" class="character-gauge-percent"/>
+            </div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">MP</div>
+            <div id="character-mp" class="character-gauge">
+              <div id="character-mp-fill" class="character-gauge-fill"/>
+              <div id="character-mp-value" class="character-gauge-number"/>
+              <div id="character-mp-percent" class="character-gauge-percent"/>
+            </div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Sta</div>
+            <div id="character-stamina" class="character-gauge">
+              <div id="character-stamina-fill" class="character-gauge-fill"/>
+              <div id="character-stamina-value" class="character-gauge-number"/>
+              <div id="character-stamina-percent" class="character-gauge-percent"/>
+            </div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">EXP</div>
+            <div id="character-exp" class="character-gauge">
+              <div id="character-exp-fill" class="character-gauge-fill"/>
+              <div id="character-exp-value" class="character-gauge-number"/>
+              <div id="character-exp-percent" class="character-gauge-percent"/>
+            </div>
+          </div>
+          <div class="character-exp-controls">
+            <div id="character-exp-toggle" class="progression-button character-exp-toggle">
+              <div id="character-exp-check"><div id="character-exp-tick"/></div>
+              <div class="progression-button-label">Pause EXP gain</div>
+            </div>
+            <div id="character-exp-status"/>
+          </div>
+        </div>
+        <div class="character-overview-column character-affiliations">
+          <div class="character-row">
+            <div class="character-label">Stat Points</div>
+            <div class="character-value"><div id="character-stat-points" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Skill Points</div>
+            <div class="character-value"><div id="character-skill-points" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Union</div>
+            <div class="character-value"><div id="character-union" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Union Points</div>
+            <div class="character-value"><div id="character-union-points" class="character-readout"/></div>
+          </div>
+          <button type="button" id="character-titles" class="progression-button">
+            <span class="progression-button-label">Titles</span>
+          </button>
+        </div>
+      </div>
+      <div class="character-divider"/>
+      <div class="character-stats">
+        <div class="character-primary-stats">
+          <div class="character-row">
+            <div id="character-str-cost" class="character-cost"/>
+            <div id="character-plus-str" class="progression-button character-stat-plus"><div class="progression-button-label">+</div></div>
+            <div class="character-label">STR</div>
+            <div class="character-value"><div id="character-str-value" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div id="character-dex-cost" class="character-cost"/>
+            <div id="character-plus-dex" class="progression-button character-stat-plus"><div class="progression-button-label">+</div></div>
+            <div class="character-label">DEX</div>
+            <div class="character-value"><div id="character-dex-value" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div id="character-int-cost" class="character-cost"/>
+            <div id="character-plus-int" class="progression-button character-stat-plus"><div class="progression-button-label">+</div></div>
+            <div class="character-label">INT</div>
+            <div class="character-value"><div id="character-int-value" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div id="character-con-cost" class="character-cost"/>
+            <div id="character-plus-con" class="progression-button character-stat-plus"><div class="progression-button-label">+</div></div>
+            <div class="character-label">CON</div>
+            <div class="character-value"><div id="character-con-value" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div id="character-cha-cost" class="character-cost"/>
+            <div id="character-plus-cha" class="progression-button character-stat-plus"><div class="progression-button-label">+</div></div>
+            <div class="character-label">CHA</div>
+            <div class="character-value"><div id="character-cha-value" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div id="character-sen-cost" class="character-cost"/>
+            <div id="character-plus-sen" class="progression-button character-stat-plus"><div class="progression-button-label">+</div></div>
+            <div class="character-label">SEN</div>
+            <div class="character-value"><div id="character-sen-value" class="character-readout"/></div>
+          </div>
+        </div>
+        <div class="character-combat-stats">
+          <div class="character-row">
+            <div class="character-label">Attack</div>
+            <div class="character-value"><div id="character-attack" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Accuracy</div>
+            <div class="character-value"><div id="character-accuracy" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Critical</div>
+            <div class="character-value"><div id="character-critical" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Attack Speed</div>
+            <div class="character-value"><div id="character-attack-speed" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">MP Cost</div>
+            <div class="character-value"><div id="character-mp-cost" class="character-readout"/></div>
+          </div>
+        </div>
+        <div class="character-combat-stats">
+          <div class="character-row">
+            <div class="character-label">Defense</div>
+            <div class="character-value"><div id="character-defense" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Magic Defense</div>
+            <div class="character-value"><div id="character-magic-defense" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Dodge</div>
+            <div class="character-value"><div id="character-dodge" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">Move Speed</div>
+            <div class="character-value"><div id="character-move-speed" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">HP Recovery</div>
+            <div class="character-value"><div id="character-hp-recovery" class="character-readout"/></div>
+          </div>
+          <div class="character-row">
+            <div class="character-label">MP Recovery</div>
+            <div class="character-value"><div id="character-mp-recovery" class="character-readout"/></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

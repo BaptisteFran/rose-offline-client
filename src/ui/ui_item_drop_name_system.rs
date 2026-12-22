@@ -1,12 +1,16 @@
 use std::sync::Arc;
 
-use bevy::prelude::{Camera, Camera3d, GlobalTransform, Local, Query, Res, Vec2, With};
+use bevy::prelude::{Camera, Camera3d, Entity, GlobalTransform, Local, Query, Res, Vec2, With};
 use bevy_egui::{egui, EguiContexts};
 
 use rose_data::Item;
 use rose_game_common::components::{DroppedItem, ItemDrop};
 
-use crate::{resources::GameData, ui::get_item_name_color};
+use crate::{
+    resources::{GameData, SelectedTarget},
+    ui::get_item_name_color,
+    Config,
+};
 
 pub struct ItemDropName {
     screen_z: f32,
@@ -18,10 +22,20 @@ pub struct ItemDropName {
 pub fn ui_item_drop_name_system(
     mut egui_context: EguiContexts,
     query_camera: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
-    query_item_drop: Query<(&ItemDrop, &GlobalTransform)>,
+    query_item_drop: Query<(Entity, &ItemDrop, &GlobalTransform)>,
     game_data: Res<GameData>,
+    config: Res<Config>,
+    selected_target: Res<SelectedTarget>,
     mut visible_names: Local<Vec<ItemDropName>>,
 ) {
+    let Ok((camera, camera_transform)) = query_camera.get_single() else {
+        return;
+    };
+    let always_visible = config.interface.item_names_always_visible;
+    if !always_visible && selected_target.hover.is_none() {
+        return;
+    }
+
     let ctx = egui_context.ctx_mut();
     let style = ctx.style();
     let screen_size = ctx.input(|input| input.screen_rect().size());
@@ -29,12 +43,15 @@ pub fn ui_item_drop_name_system(
         egui::Order::Background,
         egui::Id::new("item_drop_tooltips"),
     ));
-    let (camera, camera_transform) = query_camera.single();
-
     visible_names.clear();
     visible_names.reserve(32);
 
-    for (item_drop, global_transform) in query_item_drop.iter() {
+    let hovered_item = selected_target
+        .hover
+        .filter(|_| !always_visible)
+        .and_then(|entity| query_item_drop.get(entity).ok());
+    let drops = always_visible.then(|| query_item_drop.iter());
+    for (_, item_drop, global_transform) in drops.into_iter().flatten().chain(hovered_item) {
         let Some(dropped_item) = &item_drop.item else {
             continue;
         };

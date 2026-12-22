@@ -1,6 +1,6 @@
 use bevy::{
     pbr::{Cascade, Cascades, DirectionalLightShadowMap},
-    prelude::{Camera, DirectionalLight, Entity, GlobalTransform, Mat4, Query, Res, Vec3, With},
+    prelude::{Camera3d, DirectionalLight, Entity, GlobalTransform, Mat4, Query, Res, Vec3, With},
 };
 
 use crate::components::PlayerCharacter;
@@ -11,7 +11,7 @@ const PROJECTION_HALF_DEPTH: f32 = 100.0;
 pub fn directional_light_system(
     query_player: Query<&GlobalTransform, With<PlayerCharacter>>,
     mut query_light: Query<(&GlobalTransform, &mut Cascades), With<DirectionalLight>>,
-    views: Query<(Entity, &GlobalTransform), With<Camera>>,
+    views: Query<(Entity, &GlobalTransform), With<Camera3d>>,
     shadow_map: Res<DirectionalLightShadowMap>,
 ) {
     let lookat_position = if let Ok(player_transform) = query_player.get_single() {

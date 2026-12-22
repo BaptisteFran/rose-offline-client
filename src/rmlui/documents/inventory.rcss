@@ -1,0 +1,225 @@
+/* Modern desktop popup, preserving the base dialog's 5px padding and slots. */
+div, tabset, panels, panel { display: block; }
+
+#rose-inventory {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  z-index: 1;
+  background-color: transparent;
+  pointer-events: none;
+  font-family: Tahoma;
+  font-size: 13px;
+  line-height: 15px;
+  color: #f5edda;
+}
+
+/* The square scroll region can scissor without clipping the rounded frame. */
+#inventory-placement { position: absolute; left: 200px; top: 200px; right: 6px; bottom: 6px; }
+
+#inventory-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px #dfce9b94;
+  border-radius: 8px;
+  background-color: #072a2fed;
+  decorator: vertical-gradient(#2f726e75 #07202933);
+  pointer-events: auto;
+}
+
+#inventory-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+#inventory-scroll scrollbarvertical { width: 6px; background-color: #041e2480; }
+#inventory-scroll scrollbarvertical sliderbar { background-color: #dfce9b8c; }
+
+.inv-corner { position: absolute; width: 13px; height: 13px; border-color: #dfce9b; pointer-events: none; z-index: 1; }
+.inv-corner-tl { top: 0; left: 0; border-width: 1px 0 0 1px; }
+.inv-corner-tr { top: 0; right: 0; border-width: 1px 1px 0 0; }
+.inv-corner-bl { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+.inv-corner-br { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+
+#inventory-titlebar {
+  box-sizing: border-box;
+  height: 48px;
+  flex-shrink: 0;
+  margin: -5px -5px 8px;
+  padding: 13px 52px 11px 14px;
+  border-bottom: 1px #dfce9b59;
+  decorator: horizontal-gradient(#599a8a29 transparent);
+  font-family: Georgia;
+  font-size: 17px;
+  line-height: 23px;
+  letter-spacing: .6px;
+  font-effect: shadow(0px 1px #001219cc);
+  cursor: move;
+}
+
+.inv-button, .inv-tabset > tabs > tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 22px;
+  border: 1px #dfce9b94;
+  border-radius: 5px;
+  decorator: vertical-gradient(#266968f0 #0d3d43f5);
+  color: #f5edda;
+  text-align: center;
+  white-space: nowrap;
+  line-height: 19px;
+  tab-index: auto;
+  cursor: pointer;
+}
+
+.inv-button-label { position: relative; margin-top: -1px; pointer-events: none; }
+
+.inv-button:hover, .inv-button:focus, .inv-tabset > tabs > tab:hover, .inv-tabset > tabs > tab:focus {
+  color: #fff6df;
+  border-color: #dfce9b;
+  decorator: vertical-gradient(#337f78f7 #124d50f7);
+}
+
+.inv-button:active, .inv-tabset > tabs > tab:active, .inv-tabset > tabs > tab:selected {
+  color: #fff6df;
+  border-color: #dfce9b;
+  decorator: vertical-gradient(#317e78 #164e56);
+}
+
+#inventory-close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  border-radius: 6px;
+  decorator: none;
+  color: #dfce9b;
+  font-size: 16px;
+  line-height: 16px;
+}
+
+.inv-close-face {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background-color: #4b867b47;
+  pointer-events: none;
+}
+
+#inventory-close:hover, #inventory-close:active, #inventory-close:focus {
+  border-color: #dfce9b94;
+  decorator: vertical-gradient(#266968f0 #0d3d43f5);
+}
+#inventory-close:hover .inv-close-face, #inventory-close:active .inv-close-face, #inventory-close:focus .inv-close-face { display: none; }
+
+.inv-sort { position: absolute; left: 6px; bottom: 2px; width: 42px; height: 16px; font-size: 11px; line-height: 14px; }
+.inv-button.inv-disabled { opacity: .45; decorator: none; background-color: #052327a6; border-color: #bbd0c84d; pointer-events: none; tab-index: none; }
+
+/* RmlUi owns tab selection and keeps the two bag tabsets independent. */
+.inv-tabset > tabs { display: flex; position: relative; z-index: 1; }
+.inv-tabset > tabs > tab {
+  flex: 1 1 0px;
+  padding: 0 10px;
+  border-color: #dfce9b61;
+  border-bottom-width: 0;
+  border-radius: 5px 5px 0 0;
+}
+.inv-tabset > tabs > tab:selected { border-color: #dfce9b; border-bottom-width: 2px; }
+
+.inv-tabset > panels > panel {
+  position: relative;
+  box-sizing: border-box;
+  margin-top: -1px;
+  padding: 5px;
+  border: 1px #dfce9b47;
+  border-radius: 0 0 5px 5px;
+  background-color: #052327a6;
+}
+
+.inv-bag > panels > panel { padding-bottom: 20px; }
+
+.inv-gear { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5px; }
+.inv-gear-middle { display: flex; width: 135px; flex-shrink: 0; }
+.inv-gear-column { width: 44px; flex-shrink: 0; }
+.inv-grid { width: 264px; }
+
+.inv-slot {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  margin: 2px;
+  border: 1px #777;
+  border-radius: 5px;
+  background-color: #28282866;
+  cursor: pointer;
+}
+
+/* Absolute children leave the web's empty inline-box baseline intact. */
+.slot-icon { position: absolute; top: -1px; left: -1px; width: 40px; height: 40px; pointer-events: none; }
+.slot-count {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  z-index: 1;
+  min-width: 15px;
+  padding: 0 2px;
+  text-align: center;
+  background-color: #141414b3;
+  pointer-events: none;
+}
+.slot-sale-overlay { position: absolute; top: -1px; left: -1px; width: 40px; height: 40px; z-index: 2; background-color: #00000094; pointer-events: none; }
+
+.inv-stat-row { display: flex; align-items: center; gap: 5px; margin-top: 8px; padding: 0 4px; }
+.inv-stat { display: flex; flex: 1 1 0px; align-items: center; margin-bottom: 2px; white-space: nowrap; }
+.inv-value {
+  flex: 1 1 auto;
+  height: 1.3em;
+  line-height: 1.3em;
+  text-align: center;
+  background-color: #28282880;
+  border-radius: 4px;
+}
+
+#inventory-drop-zulies { flex-shrink: 0; height: 20px; line-height: 20px; cursor: pointer; tab-index: auto; }
+#inventory-drop-zulies:hover, #inventory-drop-zulies:focus { color: #dfce9b; }
+.inv-zulies-label { pointer-events: none; }
+#inventory-drop-zulies.inv-zulies-icon { width: 20px; decorator: image(zulies.png); }
+.inv-zulies-icon .inv-zulies-label { display: none; }
+
+.inv-pat-equipped, #inventory-pat-grid { display: flex; }
+#inventory-pat-grid { flex-wrap: wrap; margin-bottom: 4px; }
+.inv-pat-heading {
+  margin: 5px -5px 0;
+  padding: 2px 5px;
+  border-top: 1px #777;
+  border-bottom: 1px #777;
+  background-color: #502319a6;
+}
+
+@media (max-height: 620px) {
+  #inventory-placement { top: 100%; margin-top: -420px; }
+}
+@media (max-height: 426px) {
+  #inventory-placement { top: 6px; margin-top: 0; }
+}
+@media (max-width: 700px) {
+  #inventory-placement { left: 6px; }
+  #inventory-window { right: 0; }
+}
+
+#rose-inventory .inv-hidden { display: none; }

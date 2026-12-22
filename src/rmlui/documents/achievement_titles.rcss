@@ -1,0 +1,56 @@
+#titles-list { flex: 3 1 0px; }
+#titles-list-scroll { overscroll-behavior: contain; }
+
+.titles-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-bottom: 1px #ffffff18;
+  border-left: 2px transparent;
+  text-align: left;
+  cursor: pointer;
+  tab-index: auto;
+}
+.titles-row > span { pointer-events: none; }
+.titles-row.selected-parent { background-color: #599a8a30; }
+.titles-row:hover, .titles-row:focus, .titles-row.selected {
+  background-color: #599a8a57;
+  border-left-color: #dfce9b;
+}
+.titles-name {
+  flex: 1 1 0px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.titles-row-state { margin-left: 8px; flex-shrink: 0; color: #bbd0c8; font-size: 12px; }
+
+/* Keep the scrolling clip rectangular for the native mesh renderer. */
+#titles-details {
+  flex: 2 1 0px;
+  margin-top: 5px;
+  padding: 5px 8px;
+  border: 1px #dfce9b47;
+  background-color: #052327a6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+#titles-selected-name { font-weight: bold; }
+#titles-selected-progress, #titles-selected-bonuses { margin-top: 4px; }
+.titles-summary { flex-shrink: 0; padding: 0 8px; word-break: break-word; }
+#titles-equipped, #titles-status { margin-top: 5px; }
+#titles-status { color: #dfce9b; }
+.titles-actions { display: flex; flex-shrink: 0; justify-content: flex-end; gap: 6px; margin-top: 5px; }
+.titles-actions > button { width: 80px; height: 26px; }
+
+.rose-classic #titles-details { border-color: #777; background-color: #28282866; }
+.rose-classic .titles-row.selected-parent { background-color: #ffffff21; }
+.rose-classic .titles-row:hover, .rose-classic .titles-row:focus, .rose-classic .titles-row.selected {
+  background-color: #282828a6;
+  border-left-color: #d27869;
+}
+.rose-classic #titles-status, .rose-classic .titles-row-state { color: #ddd; }

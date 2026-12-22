@@ -1,10 +1,11 @@
-use std::sync::Arc;
+use std::{borrow::Cow, collections::HashMap, sync::Arc};
 
+use anyhow::{ensure, Context};
 use arrayvec::ArrayVec;
 use bevy::{
     math::{Mat4, Quat, Vec3},
     prelude::{
-        AssetServer, Assets, BuildChildren, Color, Commands, ComputedVisibility,
+        AssetServer, Assets, BuildChildren, Color, Commands, Component, ComputedVisibility,
         DespawnRecursiveExt, Entity, GlobalTransform, Handle, Image, Mesh, Resource, Transform,
         Visibility,
     },
@@ -13,17 +14,23 @@ use bevy::{
 use enum_map::{enum_map, EnumMap};
 
 use rose_data::{
-    CharacterMotionAction, CharacterMotionDatabase, EffectDatabase, ItemClass, ItemDatabase, NpcId,
-    VehicleMotionAction, VehiclePartIndex, VehicleType,
+    is_ride_part_type, CharacterMotionAction, CharacterMotionDatabase, EffectDatabase,
+    EquipmentIndex, EquipmentItem, ItemClass, ItemDatabase, ItemReference, ItemType, NpcDatabase,
+    NpcId, NpcMotionAction, VehicleMotionAction, VehiclePartIndex, VehicleType,
 };
-use rose_data::{EquipmentIndex, ItemType, NpcDatabase};
-use rose_file_readers::{ChrFile, VirtualFilesystem, ZmdFile, ZscFile};
+use rose_data_json::FullCharacterMotionCatalog;
+use rose_file_readers::{
+    ChrFile, RoseFile, RoseFileReader, VfsPathBuf, VirtualFilesystem, ZmdFile, ZmoChannel, ZmoFile,
+    ZscFile,
+};
 use rose_game_common::components::{
-    CharacterGender, CharacterInfo, DroppedItem, Equipment, EquipmentItemDatabase,
+    CharacterGender, CharacterInfo, Costume, DroppedItem, Equipment, EquipmentItemDatabase,
 };
+use serde::Deserialize;
 
 use crate::{
     animation::ZmoAsset,
+    asset_source::AssetDirectory,
     components::{
         CharacterModel, CharacterModelPart, CharacterModelPartIndex, DummyBoneOffset,
         ItemDropModel, NpcModel, PersonalStoreModel, VehicleModel,
@@ -44,6 +51,104 @@ const TRAIL_COLOURS: [Color; 9] = [
     Color::rgba(1.0, 0.0, 1.0, 1.0),
     Color::rgba(1.0, 0.5, 0.0, 1.0),
 ];
+
+const CART_SKELETON_PATH: &str = "3DDATA/PAT/CART/CART01.ZMD";
+
+pub(crate) const PAT_PARTS: [VehiclePartIndex; 4] = [
+    VehiclePartIndex::Body,
+    VehiclePartIndex::Engine,
+    VehiclePartIndex::Leg,
+    VehiclePartIndex::Arms,
+];
+
+#[derive(Deserialize)]
+struct MountAppearance {
+    item_number: usize,
+    npc_id: NpcId,
+    scale: Option<f32>,
+    rider: MountRider,
+}
+
+#[derive(Deserialize)]
+struct MountRider {
+    bone: String,
+    #[serde(default)]
+    position: [f32; 3],
+    #[serde(default)]
+    rotation: [f32; 3],
+    motion: Option<usize>,
+}
+
+#[derive(Deserialize)]
+struct MountAppearances {
+    format_version: u32,
+    mounts: Vec<MountAppearance>,
+}
+
+/// Mounted on the server, independently of whether local visual assets exist.
+#[derive(Component)]
+pub(crate) struct MountState {
+    pub item_number: usize,
+    pub run_speed: f32,
+}
+
+#[derive(Resource)]
+pub(crate) struct MountAppearanceCatalog {
+    mounts: HashMap<usize, MountAppearance>,
+    motion_paths: Vec<Vec<Option<String>>>,
+}
+
+impl MountAppearanceCatalog {
+    pub(crate) fn load(assets: AssetDirectory<'_>) -> anyhow::Result<Self> {
+        let mounts: MountAppearances = assets.read_json("mounts.json")?;
+        ensure!(
+            mounts.format_version == 1,
+            "unsupported mounts.json version"
+        );
+        let motions: FullCharacterMotionCatalog = assets.read_json("character_motions.json")?;
+        Self::from_rows(mounts.mounts, motions.motion_paths)
+    }
+
+    pub(crate) fn contains(&self, item_number: usize) -> bool {
+        self.mounts.contains_key(&item_number)
+    }
+
+    fn from_rows(
+        rows: Vec<MountAppearance>,
+        motion_paths: Vec<Vec<Option<String>>>,
+    ) -> anyhow::Result<Self> {
+        let mut mounts = HashMap::with_capacity(rows.len());
+        for row in rows {
+            let item_number = row.item_number;
+            ensure!(item_number != 0, "reserved mount item number 0");
+            ensure!(
+                mounts.insert(item_number, row).is_none(),
+                "duplicate mount {item_number}"
+            );
+        }
+        Ok(Self {
+            mounts,
+            motion_paths,
+        })
+    }
+}
+
+pub(crate) struct SpawnedMount {
+    pub skin: SkinnedMesh,
+    pub seat_bone: Entity,
+    pub seat_offset: Transform,
+    pub scale: f32,
+    // Stop, walk, run, from this NPC's CHR entry.
+    pub motions: [Handle<ZmoAsset>; 3],
+    pub rider_motion: Handle<ZmoAsset>,
+}
+
+pub(crate) struct SpawnedVehicle {
+    pub model: VehicleModel,
+    pub skin: SkinnedMesh,
+    pub dummy_bone_offset: DummyBoneOffset,
+    pub is_ride: bool,
+}
 
 #[derive(Resource)]
 pub struct ModelLoader {
@@ -129,7 +234,7 @@ impl ModelLoader {
             sub_weapon: vfs.read_file::<ZscFile, _>("3DDATA/WEAPON/LIST_SUBWPN.ZSC")?,
 
             // Vehicle
-            skeleton_cart: vfs.read_file::<ZmdFile, _>("3DDATA/PAT/CART/CART01.ZMD")?,
+            skeleton_cart: vfs.read_file::<ZmdFile, _>(CART_SKELETON_PATH)?,
             skeleton_castle_gear: vfs
                 .read_file::<ZmdFile, _>("3DDATA/PAT/CASTLEGEAR/CASTLEGEAR02/CASTLEGEAR02.ZMD")?,
             vehicle: vfs.read_file::<ZscFile, _>("3DDATA/PAT/LIST_PAT.ZSC")?,
@@ -657,6 +762,43 @@ impl ModelLoader {
         parts
     }
 
+    pub(crate) fn visual_equipment<'a>(
+        &self,
+        gender: CharacterGender,
+        equipment: &'a Equipment,
+        costume: Option<&Costume>,
+    ) -> Cow<'a, Equipment> {
+        overlay_costume(equipment, costume, |_, item| {
+            self.has_equipment_model(gender, item.item)
+        })
+    }
+
+    pub(crate) fn has_equipment_model(&self, gender: CharacterGender, item: ItemReference) -> bool {
+        EquipmentIndex::try_from(item.item_type).is_ok()
+            && self.item_database.get_base_item(item).is_some()
+            && self.model_has_assets(
+                self.get_model_list(gender, CharacterModelPart::from(item.item_type)),
+                item.item_number,
+            )
+    }
+
+    fn model_has_assets(&self, list: &ZscFile, id: usize) -> bool {
+        list.objects.get(id).is_some_and(|object| {
+            !object.parts.is_empty()
+                && object.parts.iter().all(|part| {
+                    list.meshes.get(part.mesh_id as usize).is_some_and(|mesh| {
+                        !mesh.path().as_os_str().is_empty() && self.vfs.exists(mesh)
+                    }) && list
+                        .materials
+                        .get(part.material_id as usize)
+                        .is_some_and(|material| {
+                            !material.path.path().as_os_str().is_empty()
+                                && self.vfs.exists(&material.path)
+                        })
+                })
+        })
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn spawn_character_model(
         &self,
@@ -669,7 +811,9 @@ impl ModelLoader {
         model_entity: Entity,
         character_info: &CharacterInfo,
         equipment: &Equipment,
+        costume: Option<&Costume>,
     ) -> (CharacterModel, SkinnedMesh, DummyBoneOffset) {
+        let equipment = &*self.visual_equipment(character_info.gender, equipment, costume);
         let skeleton = self.get_skeleton(character_info.gender);
         let dummy_bone_offset = skeleton.bones.len();
         let skinned_mesh = spawn_skeleton(
@@ -834,10 +978,12 @@ impl ModelLoader {
         model_entity: Entity,
         character_info: &CharacterInfo,
         equipment: &Equipment,
+        costume: Option<&Costume>,
         character_model: &mut CharacterModel,
         dummy_bone_offset: &DummyBoneOffset,
         skinned_mesh: &SkinnedMesh,
     ) {
+        let equipment = &*self.visual_equipment(character_info.gender, equipment, costume);
         let weapon_model_index = get_model_part_index(
             &self.item_database,
             character_info,
@@ -912,8 +1058,122 @@ impl ModelLoader {
         }
     }
 
+    fn load_rig_motion(
+        &self,
+        asset_server: &AssetServer,
+        path: &VfsPathBuf,
+        skeleton: &ZmdFile,
+    ) -> Option<Handle<ZmoAsset>> {
+        let zmo = self.vfs.read_file::<ZmoFile, _>(path).ok()?;
+        let joint_count = skeleton.bones.len() + skeleton.dummy_bones.len();
+        motion_fits_rig(&zmo, joint_count).then(|| asset_server.load(path.path()))
+    }
+
     #[allow(clippy::too_many_arguments)]
-    pub fn spawn_vehicle_model(
+    pub(crate) fn spawn_mount_model(
+        &self,
+        commands: &mut Commands,
+        asset_server: &AssetServer,
+        object_materials: &mut Assets<ObjectMaterial>,
+        particle_materials: &mut Assets<ParticleMaterial>,
+        effect_mesh_materials: &mut Assets<EffectMeshMaterial>,
+        inverse_bindposes: &mut Assets<SkinnedMeshInverseBindposes>,
+        model_entity: Entity,
+        catalog: &MountAppearanceCatalog,
+        item_number: usize,
+        gender: CharacterGender,
+    ) -> anyhow::Result<SpawnedMount> {
+        let mount = catalog
+            .mounts
+            .get(&item_number)
+            .context("unknown mount item")?;
+        let npc = self
+            .npc_chr
+            .npcs
+            .get(&mount.npc_id.get())
+            .context("missing mount CHR entry")?;
+        ensure!(
+            !npc.model_ids.is_empty()
+                && npc
+                    .model_ids
+                    .iter()
+                    .all(|id| self.model_has_assets(&self.npc_zsc, *id as usize)),
+            "mount NPC {} has missing models or textures",
+            mount.npc_id.get()
+        );
+        let path = self
+            .npc_chr
+            .skeleton_files
+            .get(npc.skeleton_index as usize)
+            .context("missing mount ZMD path")?;
+        let file = self.vfs.open_file(path)?;
+        let skeleton =
+            ZmdFile::read((&file).into(), &()).with_context(|| format!("reading {path}"))?;
+        ensure!(
+            valid_transport_skeleton(&skeleton),
+            "invalid mount rig {path}"
+        );
+        let seat_index = named_bone((&file).into(), &mount.rider.bone)?
+            .with_context(|| format!("missing seat bone '{}' in {path}", mount.rider.bone))?;
+
+        let avatar_skeleton = self.get_skeleton(gender);
+        let gender_index = usize::from(gender == CharacterGender::Female);
+        let rider_motion = mount
+            .rider
+            .motion
+            .and_then(|row| {
+                [gender_index, 0].into_iter().find_map(|column| {
+                    let path = catalog.motion_paths.get(column)?.get(row)?.as_deref()?;
+                    self.load_rig_motion(asset_server, &VfsPathBuf::new(path), avatar_skeleton)
+                })
+            })
+            .context("no compatible rider pose")?;
+        let motions = [
+            NpcMotionAction::Stop,
+            NpcMotionAction::Move,
+            NpcMotionAction::Run,
+        ]
+        .map(|action| {
+            self.npc_database
+                .get_npc_action_motion(mount.npc_id, action)
+                .and_then(|motion| self.load_rig_motion(asset_server, &motion.path, &skeleton))
+                .unwrap_or_default()
+        });
+        let npc_scale = self
+            .npc_database
+            .get_npc(mount.npc_id)
+            .map_or(1.0, |npc| npc.scale);
+        let scale = positive_scale(npc_scale) * positive_scale(mount.scale.unwrap_or(1.0));
+        let seat_offset = mount.rider.transform();
+
+        let (_, skin, _) = self
+            .spawn_npc_model(
+                commands,
+                asset_server,
+                effect_mesh_materials,
+                particle_materials,
+                object_materials,
+                inverse_bindposes,
+                model_entity,
+                mount.npc_id,
+            )
+            .context("failed to spawn mount NPC")?;
+        let seat_bone = *skin
+            .joints
+            .get(seat_index)
+            .context("mount seat joint was not spawned")?;
+        Ok(SpawnedMount {
+            skin,
+            seat_bone,
+            seat_offset,
+            scale,
+            motions,
+            rider_motion,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn spawn_vehicle_model(
         &self,
         commands: &mut Commands,
         asset_server: &AssetServer,
@@ -924,19 +1184,38 @@ impl ModelLoader {
         vehicle_model_entity: Entity,
         driver_model_entity: Entity,
         equipment: &Equipment,
-    ) -> (VehicleModel, SkinnedMesh, DummyBoneOffset) {
-        let body_item_data = equipment.equipped_vehicle[VehiclePartIndex::Body]
-            .as_ref()
-            .and_then(|equipment_item| {
-                self.item_database
-                    .get_vehicle_item(equipment_item.item.item_number)
-            })
-            .unwrap(); // TODO: No panic on invalid vehicle
-        let is_cart = matches!(body_item_data.vehicle_type, VehicleType::Cart);
+        driver_gender: CharacterGender,
+    ) -> Option<SpawnedVehicle> {
+        let body_item_data = self.item_database.get_vehicle_item(
+            equipment.equipped_vehicle[VehiclePartIndex::Body]
+                .as_ref()?
+                .item
+                .item_number,
+        )?;
+        let is_cart = body_item_data.vehicle_type == VehicleType::Cart;
+        let is_ride = body_item_data.vehicle_type == VehicleType::Ride;
+        let ride_skeleton;
         let skeleton = match body_item_data.vehicle_type {
             VehicleType::Cart => &self.skeleton_cart,
             VehicleType::CastleGear => &self.skeleton_castle_gear,
+            VehicleType::Ride => {
+                let path = ride_skeleton_path(body_item_data.ride_type?)?;
+                if path == CART_SKELETON_PATH {
+                    &self.skeleton_cart
+                } else {
+                    ride_skeleton = self.vfs.read_file::<ZmdFile, _>(path).ok()?;
+                    &ride_skeleton
+                }
+            }
         };
+        if !valid_transport_skeleton(skeleton) {
+            return None;
+        }
+        if body_item_data.vehicle_part != VehiclePartIndex::Body
+            || !self.model_has_assets(&self.vehicle, body_item_data.item_data.id.item_number)
+        {
+            return None;
+        }
         let dummy_bone_offset = skeleton.bones.len();
         let skinned_mesh = spawn_skeleton(
             commands,
@@ -946,16 +1225,20 @@ impl ModelLoader {
         );
         let mut model_parts = EnumMap::default();
 
-        for vehicle_part_index in [
-            VehiclePartIndex::Body,
-            VehiclePartIndex::Engine,
-            VehiclePartIndex::Leg,
-            VehiclePartIndex::Arms,
-        ] {
+        for vehicle_part_index in PAT_PARTS {
             if let Some(model_id) = equipment.equipped_vehicle[vehicle_part_index]
                 .as_ref()
                 .map(|equipment_item| equipment_item.item.item_number)
             {
+                let item_data = self.item_database.get_vehicle_item(model_id);
+                if !item_data.is_some_and(|part| {
+                    part.vehicle_type == body_item_data.vehicle_type
+                        && part.ride_type == body_item_data.ride_type
+                        && part.vehicle_part == vehicle_part_index
+                }) || !self.model_has_assets(&self.vehicle, model_id)
+                {
+                    continue;
+                }
                 model_parts[vehicle_part_index] = (
                     model_id,
                     spawn_model(
@@ -973,7 +1256,38 @@ impl ModelLoader {
                     ),
                 );
 
-                if let Some(item_data) = self.item_database.get_vehicle_item(model_id) {
+                if is_ride {
+                    // Like VehiclePawn, apply the ZSC offset only to rigid pieces.
+                    for (&entity, part) in model_parts[vehicle_part_index]
+                        .1
+                        .iter()
+                        .zip(&self.vehicle.objects[model_id].parts)
+                    {
+                        if !self.vehicle.materials[part.material_id as usize].is_skin {
+                            let rotation = Quat::from_xyzw(
+                                part.rotation.x,
+                                part.rotation.z,
+                                -part.rotation.y,
+                                part.rotation.w,
+                            );
+                            commands.entity(entity).insert(Transform {
+                                translation: rose_position([
+                                    part.position.x,
+                                    part.position.y,
+                                    part.position.z,
+                                ]),
+                                rotation: if rotation.length_squared() > 0.0 {
+                                    rotation.normalize()
+                                } else {
+                                    Quat::IDENTITY
+                                },
+                                scale: Vec3::new(part.scale.x, part.scale.z, part.scale.y),
+                            });
+                        }
+                    }
+                }
+
+                if let Some(item_data) = item_data {
                     for (dummy_index, effect_file_id) in
                         item_data.dummy_effect_file_ids.iter().enumerate()
                     {
@@ -1003,61 +1317,166 @@ impl ModelLoader {
             }
         }
 
-        let weapon_motion_type = equipment.equipped_vehicle[VehiclePartIndex::Arms]
-            .as_ref()
-            .and_then(|equipment_item| {
-                self.item_database
-                    .get_vehicle_item(equipment_item.item.item_number)
-            })
-            .map_or(0, |vehicle_item_data| {
-                vehicle_item_data.base_motion_index as usize
-            });
+        let weapon_motion_type = if is_ride {
+            // A ride's Arms row contains a motion row, not a variant column.
+            0
+        } else {
+            self.item_database
+                .get_vehicle_item(model_parts[VehiclePartIndex::Arms].0)
+                .map_or(0, |arms| arms.base_motion_index as usize)
+        };
+        let load_motions = |base: u32, column, skeleton: &ZmdFile| {
+            let load_action = |action| {
+                let motion = self.character_motion_database.get_vehicle_action_motion(
+                    action,
+                    base as usize,
+                    column,
+                )?;
+                if is_ride {
+                    // Never substitute a different vehicle's rows for this rig.
+                    self.load_rig_motion(asset_server, &motion.path, skeleton)
+                } else {
+                    Some(asset_server.load(motion.path.path()))
+                }
+            };
+            if is_ride {
+                let mut motions: EnumMap<VehicleMotionAction, Handle<ZmoAsset>> =
+                    EnumMap::default();
+                if base != 0 {
+                    motions[VehicleMotionAction::Stop] =
+                        load_action(VehicleMotionAction::Stop).unwrap_or_default();
+                    motions[VehicleMotionAction::Move] = load_action(VehicleMotionAction::Move)
+                        .unwrap_or_else(|| motions[VehicleMotionAction::Stop].clone());
+                }
+                motions
+            } else {
+                enum_map! { action => load_action(
+                    if is_cart && matches!(action, VehicleMotionAction::Attack2 | VehicleMotionAction::Attack3) {
+                        VehicleMotionAction::Attack1
+                    } else {
+                        action
+                    }
+                ).unwrap_or_default() }
+            }
+        };
 
-        (
-            VehicleModel {
+        Some(SpawnedVehicle {
+            model: VehicleModel {
                 driver_model_entity,
-                driver_dummy_entity: skinned_mesh.joints[dummy_bone_offset],
+                // The carpet has no dummy: the rider stays at the vehicle origin.
+                driver_dummy_entity: skinned_mesh
+                    .joints
+                    .get(dummy_bone_offset)
+                    .copied()
+                    .unwrap_or(vehicle_model_entity),
                 model_parts,
-                vehicle_action_motions: enum_map! {
-                    action =>  {
-                        if let Some(motion_data) = self.character_motion_database.get_vehicle_action_motion(
-                            if is_cart && matches!(action, VehicleMotionAction::Attack2 | VehicleMotionAction::Attack3) {
-                                // Carts only have a single attack animation
-                                VehicleMotionAction::Attack1
-                            } else {
-                                action
-                            },
-                            body_item_data.base_motion_index as usize,
-                            weapon_motion_type,
-                        ) {
-                            asset_server.load(motion_data.path.path())
-                        } else {
-                            Handle::default()
-                        }
-                    }
-                },
-                character_action_motions: enum_map! {
-                    action =>  {
-                        if let Some(motion_data) = self.character_motion_database.get_vehicle_action_motion(
-                            if is_cart && matches!(action, VehicleMotionAction::Attack2 | VehicleMotionAction::Attack3) {
-                                // Carts only have a single attack animation
-                                VehicleMotionAction::Attack1
-                            } else {
-                                action
-                            },
-                            body_item_data.base_avatar_motion_index as usize,
-                            0,
-                        ) {
-                            asset_server.load(motion_data.path.path())
-                        } else {
-                            Handle::default()
-                        }
-                    }
-                },
+                vehicle_action_motions: load_motions(
+                    body_item_data.base_motion_index,
+                    weapon_motion_type,
+                    skeleton,
+                ),
+                character_action_motions: load_motions(
+                    body_item_data.base_avatar_motion_index,
+                    0,
+                    self.get_skeleton(driver_gender),
+                ),
             },
-            skinned_mesh,
-            DummyBoneOffset::new(dummy_bone_offset),
-        )
+            skin: skinned_mesh,
+            dummy_bone_offset: DummyBoneOffset::new(dummy_bone_offset),
+            is_ride,
+        })
+    }
+}
+
+fn overlay_costume<'a>(
+    equipment: &'a Equipment,
+    costume: Option<&Costume>,
+    mut model_available: impl FnMut(EquipmentIndex, &EquipmentItem) -> bool,
+) -> Cow<'a, Equipment> {
+    let mut visual = Cow::Borrowed(equipment);
+    if let Some(costume) = costume {
+        for (slot, item) in costume.iter_costume_items() {
+            if Costume::is_valid_costume_slot(slot)
+                && item.item.item_number != 0
+                && item.item.item_type == ItemType::from(slot)
+                && model_available(slot, item)
+            {
+                visual.to_mut().equipped_items[slot] = Some(item.clone());
+            }
+        }
+    }
+    visual
+}
+
+fn ride_skeleton_path(part_type: u32) -> Option<&'static str> {
+    match part_type {
+        53 => Some("3DDATA/PAT/BIKE/BIKE.ZMD"),
+        71 => Some("3DDATA/PAT/SKYPAT/MAGIC_CARPET.ZMD"),
+        88 => Some("3DDATA/PAT/CART/AVA_CART.ZMD"),
+        part_type if is_ride_part_type(part_type) => Some(CART_SKELETON_PATH),
+        _ => None,
+    }
+}
+
+fn valid_transport_skeleton(skeleton: &ZmdFile) -> bool {
+    !skeleton.bones.is_empty()
+        && skeleton.bones.iter().enumerate().all(|(i, bone)| {
+            if i == 0 {
+                bone.parent == 0
+            } else {
+                (bone.parent as usize) < i
+            }
+        })
+        && skeleton
+            .dummy_bones
+            .iter()
+            .all(|bone| (bone.parent as usize) < skeleton.bones.len())
+}
+
+fn motion_fits_rig(zmo: &ZmoFile, joint_count: usize) -> bool {
+    zmo.fps != 0 && zmo.num_frames != 0
+        // The native loader treats multiple channels for joint 0 alone as morph data.
+        && (zmo.channels.len() <= 2 || zmo.channels.iter().any(|(joint, _)| *joint != 0))
+        && zmo.channels.iter().any(|(_, channel)| matches!(channel, ZmoChannel::Position(_) | ZmoChannel::Rotation(_)))
+        && zmo.channels.iter().all(|(joint, _)| (*joint as usize) < joint_count)
+}
+
+// ZmdFile discards the names. Read just the bone headers from the same ZMD
+// so mounts can refer to named bones like MountPawn, not fixed joint numbers.
+fn named_bone(mut reader: RoseFileReader<'_>, target: &str) -> anyhow::Result<Option<usize>> {
+    reader.skip(7);
+    for i in 0..reader.read_u32()? as usize {
+        reader.skip(4);
+        if reader.read_null_terminated_string()? == target {
+            return Ok(Some(i));
+        }
+        reader.skip(7 * 4);
+    }
+    Ok(None)
+}
+
+fn rose_position([x, y, z]: [f32; 3]) -> Vec3 {
+    Vec3::new(x, z, -y) / 100.0
+}
+
+fn positive_scale(scale: f32) -> f32 {
+    if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    }
+}
+
+impl MountRider {
+    fn transform(&self) -> Transform {
+        let [x, y, z] = self.rotation.map(f32::to_radians);
+        let rose_rotation = Quat::from_euler(bevy::math::EulerRot::XYZ, x, y, z);
+        Transform::from_translation(rose_position(self.position)).with_rotation(Quat::from_xyzw(
+            rose_rotation.x,
+            rose_rotation.z,
+            -rose_rotation.y,
+            rose_rotation.w,
+        ))
     }
 }
 
@@ -1199,10 +1618,13 @@ fn spawn_model(
     };
 
     for object_part in object.parts.iter() {
-        let mesh_id = object_part.mesh_id as usize;
-        let mesh = asset_server.load::<Mesh, _>(model_list.meshes[mesh_id].path());
-        let material_id = object_part.material_id as usize;
-        let zsc_material = &model_list.materials[material_id];
+        let (Some(mesh_path), Some(zsc_material)) = (
+            model_list.meshes.get(object_part.mesh_id as usize),
+            model_list.materials.get(object_part.material_id as usize),
+        ) else {
+            continue;
+        };
+        let mesh = asset_server.load::<Mesh, _>(mesh_path.path());
         let material = object_materials.add(ObjectMaterial {
             base_texture: Some(asset_server.load(zsc_material.path.path())),
             lightmap_texture: None,
@@ -1237,7 +1659,7 @@ fn spawn_model(
         if load_clip_faces {
             let zms_material_num_faces = asset_server.load::<ZmsMaterialNumFaces, _>(format!(
                 "{}#material_num_faces",
-                model_list.meshes[mesh_id].path().to_string_lossy()
+                mesh_path.path().to_string_lossy()
             ));
             entity_commands.insert(zms_material_num_faces);
         }
@@ -1283,6 +1705,28 @@ fn get_model_part_index(
     equipment: &Equipment,
     model_part: CharacterModelPart,
 ) -> Option<CharacterModelPartIndex> {
+    let equipped = |slot| {
+        equipment
+            .get_equipment_item(slot)
+            .map(|item| CharacterModelPartIndex {
+                id: item.item.item_number,
+                // Additional options aren't a socketed gem. Track the visual gem so
+                // removing a costume with an otherwise identical item updates the effect.
+                gem: if item.has_socket && item.gem > 300 {
+                    item.gem as usize
+                } else {
+                    0
+                },
+                grade: item.grade as usize,
+            })
+    };
+    let default_clothing = |slot| {
+        Some(equipped(slot).unwrap_or(CharacterModelPartIndex {
+            id: 1,
+            ..Default::default()
+        }))
+    };
+
     match model_part {
         CharacterModelPart::CharacterFace => Some(CharacterModelPartIndex {
             id: character_info.face as usize,
@@ -1302,86 +1746,99 @@ fn get_model_part_index(
                 grade: 0,
             })
         }
-        CharacterModelPart::Head => {
-            equipment.equipped_items[EquipmentIndex::Head]
+        CharacterModelPart::Head => equipped(EquipmentIndex::Head),
+        CharacterModelPart::FaceItem => equipped(EquipmentIndex::Face),
+        CharacterModelPart::Body => default_clothing(EquipmentIndex::Body),
+        CharacterModelPart::Hands => default_clothing(EquipmentIndex::Hands),
+        CharacterModelPart::Feet => default_clothing(EquipmentIndex::Feet),
+        CharacterModelPart::Back => equipped(EquipmentIndex::Back),
+        CharacterModelPart::Weapon => equipped(EquipmentIndex::Weapon),
+        CharacterModelPart::SubWeapon => equipped(EquipmentIndex::SubWeapon),
+    }
+}
+
+#[cfg(test)]
+mod mobility_assets_tests {
+    use super::*;
+    use rose_data::ItemReference;
+
+    #[test]
+    fn costume_falls_back_to_latest_equipment_when_cleared_or_unavailable() {
+        let head = |id| EquipmentItem::new(ItemReference::head(id), 20);
+        let mut actual = Equipment::default();
+        actual.equipped_items[EquipmentIndex::Head] = head(2);
+        let mut costume = Costume::default();
+        costume.costume_items[EquipmentIndex::Head] = head(12);
+        let rendered_head = |equipment: &Equipment, costume, available| {
+            overlay_costume(equipment, costume, |_, _| available)
+                .get_equipment_item(EquipmentIndex::Head)
+                .unwrap()
+                .item
+                .item_number
+        };
+        assert_eq!(rendered_head(&actual, Some(&costume), true), 12);
+        assert_eq!(actual.equipped_items[EquipmentIndex::Head], head(2));
+        actual.equipped_items[EquipmentIndex::Head] = head(3);
+        assert_eq!(rendered_head(&actual, Some(&costume), true), 12);
+        assert_eq!(rendered_head(&actual, Some(&costume), false), 3);
+        assert_eq!(rendered_head(&actual, None, true), 3);
+    }
+
+    #[test]
+    fn mount_catalog_preserves_named_seat_and_direct_file_row() -> anyhow::Result<()> {
+        use crate::rosebrowser_features::test_pack;
+        use std::path::Path;
+
+        let shared =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../rose-offline/rose-data-json/content");
+        let vfs = test_pack::vfs(&[
+            (
+                "ROSEPORTAL/CATALOGS/SHARED/mounts.json",
+                include_bytes!("../../rose-offline/rose-data-json/content/mounts.json"),
+            ),
+            (
+                "ROSEPORTAL/CATALOGS/SHARED/character_motions.json",
+                include_bytes!("../../rose-offline/rose-data-json/content/character_motions.json"),
+            ),
+        ]);
+        for assets in [
+            AssetDirectory::Loose(&shared),
+            AssetDirectory::Packed(&vfs, crate::asset_source::SHARED_CATALOGS_PREFIX),
+        ] {
+            let catalog = MountAppearanceCatalog::load(assets)?;
+            let krawfy = &catalog.mounts[&6501];
+            assert_eq!(krawfy.npc_id.get(), 121);
+            assert!(!krawfy.rider.bone.is_empty());
+            assert!(catalog.motion_paths[0][krawfy.rider.motion.unwrap()]
                 .as_ref()
-                .map(|equipment_item| CharacterModelPartIndex {
-                    id: equipment_item.item.item_number,
-                    gem: equipment_item.gem as usize,
-                    grade: equipment_item.grade as usize,
-                })
+                .is_some_and(|path| path.to_uppercase().ends_with(".ZMO")));
         }
-        CharacterModelPart::FaceItem => equipment.equipped_items[EquipmentIndex::Face]
-            .as_ref()
-            .map(|equipment_item| CharacterModelPartIndex {
-                id: equipment_item.item.item_number,
-                gem: equipment_item.gem as usize,
-                grade: equipment_item.grade as usize,
-            }),
-        CharacterModelPart::Body => Some(
-            equipment.equipped_items[EquipmentIndex::Body]
-                .as_ref()
-                .map(|equipment_item| CharacterModelPartIndex {
-                    id: equipment_item.item.item_number,
-                    gem: equipment_item.gem as usize,
-                    grade: equipment_item.grade as usize,
-                })
-                .unwrap_or(CharacterModelPartIndex {
-                    id: 1,
-                    gem: 0,
-                    grade: 0,
-                }),
-        ),
-        CharacterModelPart::Hands => Some(
-            equipment.equipped_items[EquipmentIndex::Hands]
-                .as_ref()
-                .map(|equipment_item| CharacterModelPartIndex {
-                    id: equipment_item.item.item_number,
-                    gem: equipment_item.gem as usize,
-                    grade: equipment_item.grade as usize,
-                })
-                .unwrap_or(CharacterModelPartIndex {
-                    id: 1,
-                    gem: 0,
-                    grade: 0,
-                }),
-        ),
-        CharacterModelPart::Feet => Some(
-            equipment.equipped_items[EquipmentIndex::Feet]
-                .as_ref()
-                .map(|equipment_item| CharacterModelPartIndex {
-                    id: equipment_item.item.item_number,
-                    gem: equipment_item.gem as usize,
-                    grade: equipment_item.grade as usize,
-                })
-                .unwrap_or(CharacterModelPartIndex {
-                    id: 1,
-                    gem: 0,
-                    grade: 0,
-                }),
-        ),
-        CharacterModelPart::Back => {
-            equipment.equipped_items[EquipmentIndex::Back]
-                .as_ref()
-                .map(|equipment_item| CharacterModelPartIndex {
-                    id: equipment_item.item.item_number,
-                    gem: equipment_item.gem as usize,
-                    grade: equipment_item.grade as usize,
-                })
-        }
-        CharacterModelPart::Weapon => equipment.equipped_items[EquipmentIndex::Weapon]
-            .as_ref()
-            .map(|equipment_item| CharacterModelPartIndex {
-                id: equipment_item.item.item_number,
-                gem: equipment_item.gem as usize,
-                grade: equipment_item.grade as usize,
-            }),
-        CharacterModelPart::SubWeapon => equipment.equipped_items[EquipmentIndex::SubWeapon]
-            .as_ref()
-            .map(|equipment_item| CharacterModelPartIndex {
-                id: equipment_item.item.item_number,
-                gem: equipment_item.gem as usize,
-                grade: equipment_item.grade as usize,
-            }),
+        assert_eq!(
+            rose_position([0.0, 12.0, -30.0]),
+            Vec3::new(0.0, -0.3, -0.12)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn ride_rigs_are_selected_by_part_type_and_clip_channels_must_fit() {
+        assert_eq!(ride_skeleton_path(42), Some(CART_SKELETON_PATH));
+        assert_eq!(ride_skeleton_path(53), Some("3DDATA/PAT/BIKE/BIKE.ZMD"));
+        assert_eq!(
+            ride_skeleton_path(71),
+            Some("3DDATA/PAT/SKYPAT/MAGIC_CARPET.ZMD")
+        );
+        assert_eq!(ride_skeleton_path(88), Some("3DDATA/PAT/CART/AVA_CART.ZMD"));
+        assert_eq!(ride_skeleton_path(63), None);
+        let zmo = ZmoFile {
+            fps: 30,
+            num_frames: 1,
+            channels: vec![(34, ZmoChannel::Rotation(Vec::new()))],
+            frame_events: Vec::new(),
+            total_attack_frames: 0,
+            interpolation_interval_ms: None,
+        };
+        assert!(motion_fits_rig(&zmo, 43));
+        assert!(!motion_fits_rig(&zmo, 17));
     }
 }

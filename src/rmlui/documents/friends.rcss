@@ -1,0 +1,120 @@
+#friends-titlebar {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#friends-titlebar > span { pointer-events: none; }
+
+/* The toolbar stays above the roster, but can scroll on very short layouts. */
+#friends-controls {
+  flex: 0 1 auto;
+  margin: 0 3px 6px;
+  padding: 0 3px;
+}
+.friends-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.friends-tools:last-child { margin-bottom: 0; }
+#friends-count { flex: 1 1 0px; min-width: 0; word-break: break-word; }
+.friends-tool {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* The native text editor is mounted on this box when it takes focus. */
+#friends-name-editor {
+  flex: 1 1 0px;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px #dfce9b6b;
+  background-color: #031d23cc;
+  line-height: 26px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+#friends-name-editor:hover, #friends-name-editor.friends-focused { border-color: #dfce9b; }
+#friends-name-value { pointer-events: none; }
+#friends-name-value.friends-placeholder, .friends-note { color: #bbd0c8; }
+
+#friends-confirmation {
+  padding: 5px 7px;
+  border: 1px #dfce9b6b;
+  border-radius: 4px;
+  background-color: #463c236b;
+  color: #ffe0ac;
+  word-break: break-word;
+}
+#friends-confirmation > .friends-actions { margin-top: 5px; }
+#friends-feedback { padding: 4px 2px 0; font-size: 12px; word-break: break-word; }
+
+#friends-scroll {
+  display: block;
+  min-height: 32px;
+  margin: 0 3px 2px;
+  /* The native renderer clips scrolling content to a rectangle. */
+  border-radius: 0;
+}
+#friends-requests-section { margin-bottom: 6px; border-bottom: 1px #dfce9b47; }
+.friends-heading {
+  padding: 5px 7px;
+  background-color: #26696859;
+  color: #dfce9b;
+  font-size: 12px;
+  font-weight: bold;
+}
+.friends-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-bottom: 1px #dfce9b33;
+}
+#friends-members > .friends-row:nth-child(even),
+#friends-requests > .friends-row:nth-child(even) { background-color: #00000026; }
+.friends-status { flex: 0 0 48px; font-size: 12px; }
+.friends-row:not(.friends-heading) .friends-status { color: #afc4bb; }
+.friends-row .friends-status.friends-online { color: #94e5aa; }
+.friends-name { flex: 1 1 0px; min-width: 0; font-weight: bold; word-break: break-word; }
+.friends-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+/* Reserve the same two button widths plus gap in both the rows and header. */
+.friends-row > .friends-actions, .friends-action-column { flex: 0 0 144px; }
+.friends-action-column { text-align: center; }
+.friends-action { flex: 0 0 70px; height: 24px; font-size: 12px; }
+
+.rose-classic #friends-name-editor { border-color: #777; background-color: #28282866; }
+.rose-classic #friends-name-editor:hover,
+.rose-classic #friends-name-editor.friends-focused { border-color: #ccc; }
+.rose-classic #friends-name-value.friends-placeholder,
+.rose-classic .friends-note,
+.rose-classic .friends-row:not(.friends-heading) .friends-status { color: #bebebe; }
+.rose-classic .friends-row .friends-status.friends-online { color: #94e5aa; }
+.rose-classic .friends-heading { color: #eee; background-color: #50505080; }
+.rose-classic #friends-confirmation { color: #eee; border-color: #777; background-color: #282828a6; }
+.rose-classic .friends-row, .rose-classic #friends-requests-section { border-bottom-color: #7778; }
+
+@media (max-width: 325px) {
+  #friends-columns { display: none; }
+  .friends-row { flex-wrap: wrap; row-gap: 3px; }
+  .friends-row > .friends-actions { flex-basis: 100%; }
+}
+
+@media (max-height: 320px) {
+  #friends-titlebar { height: 36px; margin-bottom: 4px; padding: 7px 40px 6px 10px; }
+  #friends-close { width: 32px; height: 32px; }
+  #friends-close .progression-close-face { top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 11px; }
+  #friends-controls { margin-bottom: 3px; }
+}

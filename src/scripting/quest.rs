@@ -156,6 +156,7 @@ pub fn get_quest_variable(
             .union_variables
             .get(variable_id)
             .map(|x| *x as i32),
+        QsdVariableType::ReSet => None, // Same unsupported variable kind as the server.
     }
 }
 
@@ -195,6 +196,6 @@ pub fn set_quest_variable(
             .union_variables
             .get_mut(variable_id)
             .map(|x| *x = value as u16),
-        QsdVariableType::Timer => None, // Does nothing
+        QsdVariableType::Timer | QsdVariableType::ReSet => None,
     };
 }

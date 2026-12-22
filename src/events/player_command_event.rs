@@ -8,6 +8,7 @@ use crate::components::Position;
 #[derive(Event, Clone)]
 pub enum PlayerCommandEvent {
     UseSkill(SkillSlot),
+    ConfirmGroundTarget,
     DropItem(ItemSlot),
     UseItem(ItemSlot),
     UseHotbar(usize, usize),

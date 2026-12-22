@@ -42,6 +42,13 @@ pub enum SpawnEffectEvent {
     // Adds the components for effect to the given entity
     InEntity(Entity, SpawnEffectData),
 
+    // Adds persistent aura visuals to a root owned by VisibleStatusEffects.
+    StatusAura {
+        root: Entity,
+        file_id: EffectFileId,
+        trailing: bool,
+    },
+
     // Spawns an effect attached to Entity, optionally attached to dummy bone
     OnEntity(Entity, Option<usize>, SpawnEffectData),
 

@@ -15,7 +15,7 @@ use crate::{
 
 pub fn login_connection_system(
     mut commands: Commands,
-    account: Option<Res<Account>>,
+    mut account: Option<ResMut<Account>>,
     login_connection: Option<Res<LoginConnection>>,
     mut server_list: Option<ResMut<ServerList>>,
     mut network_events: EventWriter<NetworkEvent>,
@@ -31,13 +31,13 @@ pub fn login_connection_system(
                 packet_sequence_id: _,
             }) => {
                 if let Some(account) = account.as_ref() {
-                    login_connection
-                        .client_message_tx
-                        .send(ClientMessage::LoginRequest {
-                            username: account.username.clone(),
-                            password: Password::Plaintext(account.password.clone()),
-                        })
-                        .ok();
+                    let request = ClientMessage::LoginRequest {
+                        username: account.username.clone(),
+                        password: Password::Plaintext(account.password.clone()),
+                    };
+                    if login_connection.client_message_tx.send(request).is_err() {
+                        break Err(ConnectionError::ConnectionLost.into());
+                    }
                 } else {
                     break Err(ConnectionError::ConnectionLost.into());
                 }
@@ -45,7 +45,19 @@ pub fn login_connection_system(
             Ok(ServerMessage::ConnectionRequestError { error: _ }) => {
                 break Err(ConnectionError::ConnectionLost.into());
             }
-            Ok(ServerMessage::LoginSuccess { server_list }) => {
+            Ok(ServerMessage::LoginSuccess {
+                server_list,
+                is_admin,
+                is_support,
+                ..
+            }) => {
+                let Some(account) = account.as_deref_mut() else {
+                    break Err(ConnectionError::ConnectionLost.into());
+                };
+
+                account.is_admin = is_admin;
+                account.is_support = is_support;
+
                 let mut world_servers = Vec::new();
                 for (id, name) in server_list {
                     login_connection
@@ -121,5 +133,54 @@ pub fn login_connection_system(
         // TODO: Store error somewhere to display to user
         log::warn!("Login server connection error: {}", error);
         commands.remove_resource::<LoginConnection>();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::prelude::{App, Update};
+    use rose_game_common::messages::server::StaffRole;
+
+    use crate::components::StaffBadge;
+
+    use super::*;
+
+    #[test]
+    fn login_success_sets_display_role_without_promoting_support() {
+        let mut app = App::new();
+        let (client_message_tx, _outgoing) = tokio::sync::mpsc::unbounded_channel();
+        let (incoming, server_message_rx) = crossbeam_channel::unbounded();
+        app.add_event::<NetworkEvent>()
+            .insert_resource(Account {
+                username: "Tester".into(),
+                password: String::new(),
+                is_admin: false,
+                is_support: false,
+            })
+            .insert_resource(LoginConnection {
+                client_message_tx,
+                server_message_rx,
+            })
+            .add_systems(Update, login_connection_system);
+
+        for (is_admin, is_support, role) in [
+            (true, false, Some(StaffRole::Admin)),
+            (false, true, Some(StaffRole::Support)),
+            (false, false, None),
+        ] {
+            incoming
+                .send(ServerMessage::LoginSuccess {
+                    server_list: Vec::new(),
+                    is_admin,
+                    is_support,
+                    account_name: None,
+                })
+                .unwrap();
+            app.update();
+            let account = app.world.resource::<Account>();
+            assert_eq!(account.is_admin, is_admin);
+            assert_eq!(account.is_support, is_support);
+            assert_eq!(account.staff_badge(), role.map(StaffBadge));
+        }
     }
 }

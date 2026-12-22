@@ -18,6 +18,14 @@ pub struct HotkeysConfig {
     pub settings: KeyboardShortcut,
     #[serde(with = "KeyboardShortcutDef")]
     pub exit: KeyboardShortcut,
+    #[serde(with = "KeyboardShortcutDef")]
+    pub inventory_alt: KeyboardShortcut,
+    #[serde(with = "KeyboardShortcutDef")]
+    pub friends: KeyboardShortcut,
+    #[serde(with = "KeyboardShortcutDef")]
+    pub minimap: KeyboardShortcut,
+    #[serde(with = "KeyboardShortcutDef")]
+    pub pet: KeyboardShortcut,
 
     #[serde(with = "KeyboardShortcutDef")]
     pub hotbar_1: KeyboardShortcut,
@@ -40,13 +48,17 @@ pub struct HotkeysConfig {
 impl Default for HotkeysConfig {
     fn default() -> Self {
         Self {
-            inventory: KeyboardShortcut::new(Modifiers::ALT, Key::I),
-            skills: KeyboardShortcut::new(Modifiers::ALT, Key::S),
-            character: KeyboardShortcut::new(Modifiers::ALT, Key::A),
-            quests: KeyboardShortcut::new(Modifiers::ALT, Key::Q),
-            clan: KeyboardShortcut::new(Modifiers::ALT, Key::N),
+            inventory: KeyboardShortcut::new(Modifiers::NONE, Key::I),
+            skills: KeyboardShortcut::new(Modifiers::NONE, Key::K),
+            character: KeyboardShortcut::new(Modifiers::NONE, Key::C),
+            quests: KeyboardShortcut::new(Modifiers::NONE, Key::L),
+            clan: KeyboardShortcut::new(Modifiers::NONE, Key::N),
             settings: KeyboardShortcut::new(Modifiers::ALT, Key::O),
             exit: KeyboardShortcut::new(Modifiers::ALT, Key::X),
+            inventory_alt: KeyboardShortcut::new(Modifiers::NONE, Key::V),
+            friends: KeyboardShortcut::new(Modifiers::NONE, Key::F),
+            minimap: KeyboardShortcut::new(Modifiers::NONE, Key::M),
+            pet: KeyboardShortcut::new(Modifiers::NONE, Key::P),
 
             hotbar_1: KeyboardShortcut::new(Modifiers::NONE, Key::F1),
             hotbar_2: KeyboardShortcut::new(Modifiers::NONE, Key::F2),
@@ -155,4 +167,40 @@ enum KeyDef {
     F18,
     F19,
     F20,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rosebrowser_hotkeys_default_to_web_letters_and_preserve_saved_bindings() {
+        let defaults: HotkeysConfig = toml::from_str("").unwrap();
+        for (binding, key) in [
+            (defaults.character, Key::C),
+            (defaults.inventory, Key::I),
+            (defaults.clan, Key::N),
+            (defaults.skills, Key::K),
+            (defaults.quests, Key::L),
+            (defaults.inventory_alt, Key::V),
+            (defaults.friends, Key::F),
+            (defaults.minimap, Key::M),
+            (defaults.pet, Key::P),
+        ] {
+            assert_eq!(binding, KeyboardShortcut::new(Modifiers::NONE, key));
+        }
+
+        let mut existing: HotkeysConfig = toml::from_str(
+            "[inventory]\nkey = 'I'\n[inventory.modifiers]\nalt = true\nctrl = false\nshift = false\nmac_cmd = false\ncommand = false",
+        )
+        .unwrap();
+        assert_eq!(
+            existing.inventory,
+            KeyboardShortcut::new(Modifiers::ALT, Key::I)
+        );
+        assert_eq!(existing.inventory_alt, defaults.inventory_alt);
+        existing.minimap = KeyboardShortcut::new(Modifiers::ALT, Key::M);
+        let saved: HotkeysConfig = toml::from_str(&toml::to_string(&existing).unwrap()).unwrap();
+        assert_eq!(saved.minimap, existing.minimap);
+    }
 }

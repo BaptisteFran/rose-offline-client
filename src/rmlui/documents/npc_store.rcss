@@ -1,0 +1,92 @@
+#npc-store-window { width: 420px; height: 560px; }
+#npc-store-titlebar { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#npc-store-title { pointer-events: none; }
+#npc-store-scroll { padding: 0 3px 4px; word-break: break-word; }
+
+.npc-store-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#npc-store-tabs { align-items: stretch; margin-top: 4px; }
+#npc-store-tabs > .progression-tab {
+  flex: 1 1 78px;
+  height: auto;
+  min-height: 24px;
+  padding: 3px 6px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: normal;
+  word-break: break-word;
+}
+#npc-store-tabs > .progression-tab > span { min-width: 0; }
+.npc-store-stock-pane {
+  display: block;
+  min-height: 90px;
+  max-height: 132px;
+  margin: 0 0 5px;
+  border-radius: 0;
+  overscroll-behavior: auto;
+}
+.npc-store-stock-grid, .npc-store-cart-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+.npc-store-stock-grid { padding: 4px; }
+.npc-store-cart-grid { width: 264px; max-width: 100%; margin: 4px auto; justify-content: center; }
+.npc-store-cart-cell { flex: 0 0 40px; }
+
+#npc-store-window .progression-slot:hover { border-color: #dfce9b94; }
+#npc-store-window .progression-slot.npc-store-drop-active { border-color: #ffe696; }
+.npc-store-price, #npc-store-window .slot-count {
+  position: absolute;
+  z-index: 2;
+  background-color: #141414c9;
+  font-size: 10px;
+  line-height: 12px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.npc-store-price { bottom: 0; left: 0; right: 0; overflow: hidden; text-overflow: ellipsis; color: #ffe696; }
+#npc-store-window .slot-count { right: 0; bottom: 0; min-width: 13px; padding: 0 2px; }
+
+.npc-store-qty {
+  box-sizing: border-box;
+  width: 40px;
+  height: 18px;
+  margin-top: 2px;
+  border: 1px #dfce9b59;
+  border-radius: 3px;
+  background-color: #041e248c;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  cursor: pointer;
+}
+.npc-store-qty:hover { border-color: #dfce9b; }
+.npc-store-qty > span { pointer-events: none; }
+.npc-store-qty-editing { visibility: hidden; }
+
+.npc-store-section { margin-top: 5px; padding: 5px 2px 1px; border-top: 1px #dfce9b59; }
+.npc-store-section-head { justify-content: space-between; }
+.npc-store-section-title { color: #f5edda; font-weight: bold; }
+.npc-store-hint, .npc-store-notice, .npc-store-total { font-size: 11px; line-height: 15px; }
+.npc-store-hint { color: #bbd0c8; }
+.npc-store-notice { color: #ffce99; }
+.npc-store-total { color: #ffe696; }
+.npc-store-actions { margin-top: 5px; }
+.npc-store-actions > div { flex: 1 1 106px; min-width: 0; }
+.npc-store-actions > .progression-button {
+  flex: 1 1 50px;
+  min-width: 0;
+  height: auto;
+  min-height: 23px;
+  padding: 2px 6px;
+  line-height: 16px;
+  white-space: normal;
+  word-break: break-word;
+}
+.npc-store-actions > .progression-button > span { min-width: 0; }
+.npc-store-actions > .progression-button.disabled { pointer-events: none; }
+
+.rose-classic .npc-store-section { border-top-color: #777; }
+.rose-classic .npc-store-section-title { color: white; }
+.rose-classic .npc-store-hint { color: #bebebe; }
+.rose-classic .npc-store-qty { border-color: #777; background-color: #14141480; }
+.rose-classic .npc-store-qty:hover { border-color: #aaa; }
+.rose-classic #npc-store-window .progression-slot:hover { border-color: #aaa; }
+.rose-classic #npc-store-window .progression-slot.npc-store-drop-active { border-color: #ffe696; }

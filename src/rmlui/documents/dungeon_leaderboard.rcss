@@ -1,0 +1,75 @@
+#dungeon-leaderboard-titlebar {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#dungeon-leaderboard-titlebar > span { pointer-events: none; }
+
+#dungeon-leaderboard-content {
+  display: block;
+  margin: 0 3px;
+  border-radius: 0;
+}
+#dungeon-leaderboard-name {
+  padding: 8px;
+  border-bottom: 1px #dfce9b47;
+  color: #ffe0ac;
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: bold;
+  word-break: break-word;
+}
+#dungeon-leaderboard-results .progression-empty { text-align: center; }
+
+.leaderboard-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 8px;
+  border-bottom: 1px #dfce9b33;
+  font-size: 12px;
+  line-height: 16px;
+}
+#dungeon-leaderboard-header {
+  color: #dfce9b;
+  background-color: #26696859;
+  font-weight: bold;
+}
+#dungeon-leaderboard-results > .leaderboard-row:nth-child(even) { background-color: #00000026; }
+.leaderboard-rank { flex: 0 0 34px; }
+.leaderboard-time { flex: 0 0 88px; }
+.leaderboard-deaths { flex: 0 0 46px; }
+.leaderboard-size { flex: 0 0 32px; }
+.leaderboard-date { flex: 0 0 75px; }
+.leaderboard-rank, .leaderboard-deaths, .leaderboard-size { text-align: center; }
+.leaderboard-group { flex: 1 1 0px; min-width: 0; word-break: break-word; }
+.leaderboard-row.top > .leaderboard-rank { color: #ffe0ac; font-weight: bold; }
+.leaderboard-label { display: none; }
+
+.leaderboard-footer {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  margin: 6px 3px 1px;
+}
+#dungeon-leaderboard-refresh { height: 24px; padding: 0 10px; }
+
+.rose-classic #dungeon-leaderboard-header { color: #eee; background-color: #50505080; }
+.rose-classic #dungeon-leaderboard-name, .rose-classic .leaderboard-row { border-bottom-color: #7778; }
+
+/* Give group names the whole row on narrow screens instead of truncating them. */
+@media (max-width: 450px) {
+  #dungeon-leaderboard-header { display: none; }
+  .leaderboard-row { flex-wrap: wrap; column-gap: 10px; row-gap: 2px; }
+  .leaderboard-row > div { flex: 0 0 auto; max-width: 100%; text-align: left; }
+  .leaderboard-row > .leaderboard-group, .leaderboard-row > .leaderboard-date { flex-basis: 100%; }
+  .leaderboard-label { display: inline; color: #bbd0c8; }
+  .rose-classic .leaderboard-label { color: #bebebe; }
+}
+
+@media (max-height: 320px) {
+  #dungeon-leaderboard-titlebar { height: 36px; margin-bottom: 4px; padding: 7px 40px 6px 10px; }
+  #dungeon-leaderboard-close { width: 32px; height: 32px; }
+  #dungeon-leaderboard-close .progression-close-face { top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 11px; }
+  .leaderboard-footer { margin-top: 4px; }
+}

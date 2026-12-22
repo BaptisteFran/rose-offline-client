@@ -1,5 +1,5 @@
 use bevy::{
-    asset::{load_internal_asset, Handle},
+    asset::Handle,
     ecs::{
         query::{QueryItem, ROQueryItem},
         system::{
@@ -37,6 +37,7 @@ use bevy::{
 use rose_file_readers::{ZscMaterialBlend, ZscMaterialGlow};
 
 use crate::render::{
+    shader_assets::register_shader,
     zone_lighting::{SetZoneLightingBindGroup, ZoneLightingUniformMeta},
     MESH_ATTRIBUTE_UV_1,
 };
@@ -51,12 +52,7 @@ pub struct ObjectMaterialPlugin {
 
 impl Plugin for ObjectMaterialPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            OBJECT_MATERIAL_SHADER_HANDLE,
-            "shaders/object_material.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, OBJECT_MATERIAL_SHADER_HANDLE);
 
         app.add_plugins(ExtractComponentPlugin::<ObjectMaterialClipFace>::extract_visible());
 

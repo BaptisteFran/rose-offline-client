@@ -1,0 +1,48 @@
+<rml>
+<head>
+  <title>RoseBrowser Quickbars</title>
+  <link type="text/rcss" href="quickbars.rcss" />
+</head>
+<body id="rose-quickbars">
+  <div id="quickbar" class="quick-bar">
+    <div id="quickbar-drag" class="quick-drag">
+      <div class="quick-grip"><div class="quick-grip-left"/><div class="quick-grip-right"/></div>
+    </div>
+    <div class="quick-slots">
+      <div id="quick-slot-0" class="quick-slot"><div id="quick-slot-0-content" class="quick-content"/><div id="quick-slot-0-cooldown" class="quick-cooldown"/><div id="quick-slot-0-level" class="quick-level"/><div id="quick-slot-0-key" class="quick-key">1</div></div>
+      <div id="quick-slot-1" class="quick-slot"><div id="quick-slot-1-content" class="quick-content"/><div id="quick-slot-1-cooldown" class="quick-cooldown"/><div id="quick-slot-1-level" class="quick-level"/><div id="quick-slot-1-key" class="quick-key">2</div></div>
+      <div id="quick-slot-2" class="quick-slot"><div id="quick-slot-2-content" class="quick-content"/><div id="quick-slot-2-cooldown" class="quick-cooldown"/><div id="quick-slot-2-level" class="quick-level"/><div id="quick-slot-2-key" class="quick-key">3</div></div>
+      <div id="quick-slot-3" class="quick-slot"><div id="quick-slot-3-content" class="quick-content"/><div id="quick-slot-3-cooldown" class="quick-cooldown"/><div id="quick-slot-3-level" class="quick-level"/><div id="quick-slot-3-key" class="quick-key">4</div></div>
+      <div id="quick-slot-4" class="quick-slot"><div id="quick-slot-4-content" class="quick-content"/><div id="quick-slot-4-cooldown" class="quick-cooldown"/><div id="quick-slot-4-level" class="quick-level"/><div id="quick-slot-4-key" class="quick-key">5</div></div>
+      <div id="quick-slot-5" class="quick-slot"><div id="quick-slot-5-content" class="quick-content"/><div id="quick-slot-5-cooldown" class="quick-cooldown"/><div id="quick-slot-5-level" class="quick-level"/><div id="quick-slot-5-key" class="quick-key">6</div></div>
+      <div id="quick-slot-6" class="quick-slot"><div id="quick-slot-6-content" class="quick-content"/><div id="quick-slot-6-cooldown" class="quick-cooldown"/><div id="quick-slot-6-level" class="quick-level"/><div id="quick-slot-6-key" class="quick-key">7</div></div>
+      <div id="quick-slot-7" class="quick-slot"><div id="quick-slot-7-content" class="quick-content"/><div id="quick-slot-7-cooldown" class="quick-cooldown"/><div id="quick-slot-7-level" class="quick-level"/><div id="quick-slot-7-key" class="quick-key">8</div></div>
+      <div id="quick-slot-8" class="quick-slot"><div id="quick-slot-8-content" class="quick-content"/><div id="quick-slot-8-cooldown" class="quick-cooldown"/><div id="quick-slot-8-level" class="quick-level"/><div id="quick-slot-8-key" class="quick-key">9</div></div>
+      <div id="quick-slot-9" class="quick-slot"><div id="quick-slot-9-content" class="quick-content"/><div id="quick-slot-9-cooldown" class="quick-cooldown"/><div id="quick-slot-9-level" class="quick-level"/><div id="quick-slot-9-key" class="quick-key">0</div></div>
+      <div id="quick-slot-10" class="quick-slot"><div id="quick-slot-10-content" class="quick-content"/><div id="quick-slot-10-cooldown" class="quick-cooldown"/><div id="quick-slot-10-level" class="quick-level"/><div id="quick-slot-10-key" class="quick-key">-</div></div>
+      <div id="quick-slot-11" class="quick-slot"><div id="quick-slot-11-content" class="quick-content"/><div id="quick-slot-11-cooldown" class="quick-cooldown"/><div id="quick-slot-11-level" class="quick-level"/><div id="quick-slot-11-key" class="quick-key">=</div></div>
+    </div>
+    <div id="quickbar-lock" class="quick-lock" title="Toggle quickbar lock"><div class="quick-shackle"/><div class="quick-lock-body"/></div>
+  </div>
+  <div id="quickbar2" class="quick-bar">
+    <div id="quickbar2-drag" class="quick-drag">
+      <div class="quick-grip"><div class="quick-grip-left"/><div class="quick-grip-right"/></div>
+    </div>
+    <div class="quick-slots">
+      <div id="quick-slot-12" class="quick-slot"><div id="quick-slot-12-content" class="quick-content"/><div id="quick-slot-12-cooldown" class="quick-cooldown"/><div id="quick-slot-12-level" class="quick-level"/><div id="quick-slot-12-key" class="quick-key">F1</div></div>
+      <div id="quick-slot-13" class="quick-slot"><div id="quick-slot-13-content" class="quick-content"/><div id="quick-slot-13-cooldown" class="quick-cooldown"/><div id="quick-slot-13-level" class="quick-level"/><div id="quick-slot-13-key" class="quick-key">F2</div></div>
+      <div id="quick-slot-14" class="quick-slot"><div id="quick-slot-14-content" class="quick-content"/><div id="quick-slot-14-cooldown" class="quick-cooldown"/><div id="quick-slot-14-level" class="quick-level"/><div id="quick-slot-14-key" class="quick-key">F3</div></div>
+      <div id="quick-slot-15" class="quick-slot"><div id="quick-slot-15-content" class="quick-content"/><div id="quick-slot-15-cooldown" class="quick-cooldown"/><div id="quick-slot-15-level" class="quick-level"/><div id="quick-slot-15-key" class="quick-key">F4</div></div>
+      <div id="quick-slot-16" class="quick-slot"><div id="quick-slot-16-content" class="quick-content"/><div id="quick-slot-16-cooldown" class="quick-cooldown"/><div id="quick-slot-16-level" class="quick-level"/><div id="quick-slot-16-key" class="quick-key">F5</div></div>
+      <div id="quick-slot-17" class="quick-slot"><div id="quick-slot-17-content" class="quick-content"/><div id="quick-slot-17-cooldown" class="quick-cooldown"/><div id="quick-slot-17-level" class="quick-level"/><div id="quick-slot-17-key" class="quick-key">F6</div></div>
+      <div id="quick-slot-18" class="quick-slot"><div id="quick-slot-18-content" class="quick-content"/><div id="quick-slot-18-cooldown" class="quick-cooldown"/><div id="quick-slot-18-level" class="quick-level"/><div id="quick-slot-18-key" class="quick-key">F7</div></div>
+      <div id="quick-slot-19" class="quick-slot"><div id="quick-slot-19-content" class="quick-content"/><div id="quick-slot-19-cooldown" class="quick-cooldown"/><div id="quick-slot-19-level" class="quick-level"/><div id="quick-slot-19-key" class="quick-key">F8</div></div>
+      <div id="quick-slot-20" class="quick-slot"><div id="quick-slot-20-content" class="quick-content"/><div id="quick-slot-20-cooldown" class="quick-cooldown"/><div id="quick-slot-20-level" class="quick-level"/><div id="quick-slot-20-key" class="quick-key">F9</div></div>
+      <div id="quick-slot-21" class="quick-slot"><div id="quick-slot-21-content" class="quick-content"/><div id="quick-slot-21-cooldown" class="quick-cooldown"/><div id="quick-slot-21-level" class="quick-level"/><div id="quick-slot-21-key" class="quick-key">F10</div></div>
+      <div id="quick-slot-22" class="quick-slot"><div id="quick-slot-22-content" class="quick-content"/><div id="quick-slot-22-cooldown" class="quick-cooldown"/><div id="quick-slot-22-level" class="quick-level"/><div id="quick-slot-22-key" class="quick-key">F11</div></div>
+      <div id="quick-slot-23" class="quick-slot"><div id="quick-slot-23-content" class="quick-content"/><div id="quick-slot-23-cooldown" class="quick-cooldown"/><div id="quick-slot-23-level" class="quick-level"/><div id="quick-slot-23-key" class="quick-key">F12</div></div>
+    </div>
+    <div id="quickbar2-lock" class="quick-lock" title="Toggle quickbar lock"><div class="quick-shackle"/><div class="quick-lock-body"/></div>
+  </div>
+</body>
+</rml>

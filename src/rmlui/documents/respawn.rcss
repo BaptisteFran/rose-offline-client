@@ -1,0 +1,77 @@
+/* Titleless revive.html dialog, with the shared progression chrome. */
+#rose-respawn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 2.2; /* Above gameplay panels, below Options and modals. */
+}
+
+#respawn-window {
+  position: relative;
+  flex: 0 0 auto;
+  width: 300px;
+  max-width: 95%;
+  max-height: 95%;
+}
+
+/* Use a square inner clip rather than clipping against the rounded frame. */
+.respawn-content { flex: 0 1 auto; }
+
+#respawn-message, #respawn-status {
+  text-align: center;
+  word-break: break-word;
+  pointer-events: none;
+}
+#respawn-message {
+  display: block;
+  margin: 0;
+  padding: 21px 5px;
+  border-radius: 5px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  line-height: 19px;
+}
+#respawn-status {
+  margin-top: 5px;
+  padding: 0 5px;
+  color: #bbd0c8;
+}
+#respawn-status.respawn-hidden { display: none; }
+
+.respawn-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 5px;
+  pointer-events: none;
+}
+.respawn-actions > .progression-button {
+  flex: 1 1 0px;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  padding: 2px 4px;
+  white-space: normal;
+  word-break: break-word;
+  pointer-events: auto;
+}
+.respawn-actions > .progression-button > span { min-width: 0; }
+
+/* Disabled choices fall through to the window, not to the game. */
+#respawn-window.respawn-unavailable .progression-button {
+  pointer-events: none;
+  tab-index: none;
+  cursor: default;
+  opacity: 0.45;
+}
+
+.rose-classic #respawn-message {
+  padding: 22px 5px;
+  line-height: 15px;
+  font-effect: outline(1px black);
+}
+.rose-classic #respawn-status { color: #bebebe; }
+.rose-classic .respawn-actions > .progression-button {
+  min-height: 22px;
+  padding: 0 4px;
+}

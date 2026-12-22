@@ -7,15 +7,17 @@ use rose_game_common::{
 
 use crate::{
     events::NetworkEvent,
-    protocol::irose,
+    protocol::{irose, ServerEndpoint},
     resources::{
         GameConnection, LoginConnection, NetworkThread, NetworkThreadMessage, WorldConnection,
     },
+    Config,
 };
 
 pub fn network_thread_system(
     mut commands: Commands,
     network_thread: Res<NetworkThread>,
+    config: Res<Config>,
     mut network_events: EventReader<NetworkEvent>,
 ) {
     for event in network_events.iter() {
@@ -25,7 +27,7 @@ pub fn network_thread_system(
                     crossbeam_channel::unbounded::<ServerMessage>();
                 let (client_message_tx, client_message_rx) =
                     tokio::sync::mpsc::unbounded_channel::<ClientMessage>();
-                let server_address = format!("{}:{}", ip, port).parse().unwrap();
+                let server_address = ServerEndpoint::from_server(&config.server, ip, port);
 
                 network_thread
                     .control_tx
@@ -52,7 +54,7 @@ pub fn network_thread_system(
                     crossbeam_channel::unbounded::<ServerMessage>();
                 let (client_message_tx, client_message_rx) =
                     tokio::sync::mpsc::unbounded_channel::<ClientMessage>();
-                let server_address = format!("{}:{}", ip, port).parse().unwrap();
+                let server_address = ServerEndpoint::from_server(&config.server, ip, port);
 
                 network_thread
                     .control_tx
@@ -84,7 +86,7 @@ pub fn network_thread_system(
                     crossbeam_channel::unbounded::<ServerMessage>();
                 let (client_message_tx, client_message_rx) =
                     tokio::sync::mpsc::unbounded_channel::<ClientMessage>();
-                let server_address = format!("{}:{}", ip, port).parse().unwrap();
+                let server_address = ServerEndpoint::from_server(&config.server, ip, port);
 
                 network_thread
                     .control_tx

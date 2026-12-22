@@ -34,7 +34,11 @@ fn vertex(vertex: Vertex) -> VertexOutput {
 }
 
 @group(1) @binding(0)
+#ifdef TERRAIN_STATIC_TILE_SAMPLING
+var tile_array_texture: binding_array<texture_2d<f32>, #{TERRAIN_TILE_TEXTURE_COUNT}>;
+#else
 var tile_array_texture: binding_array<texture_2d<f32>>;
+#endif
 @group(1) @binding(1)
 var tile_array_sampler: sampler;
 
@@ -77,8 +81,14 @@ fn fragment(in: FragmentInput) -> @location(0) vec4<f32> {
         layer2_uv.y = x;
     }
 
+#ifdef TERRAIN_STATIC_TILE_SAMPLING
+    // Derivatives must be taken before the per-tile switch diverges.
+    let layer1 = sample_terrain_tile(tile_layer1_id, in.uv1, dpdx(in.uv1), dpdy(in.uv1));
+    let layer2 = sample_terrain_tile(tile_layer2_id, layer2_uv, dpdx(layer2_uv), dpdy(layer2_uv));
+#else
     let layer1 = textureSample(tile_array_texture[tile_layer1_id], tile_array_sampler, in.uv1);
     let layer2 = textureSample(tile_array_texture[tile_layer2_id], tile_array_sampler, layer2_uv);
+#endif
     var lightmap = textureSample(tile_array_texture[0], tile_array_sampler, in.uv0);
     let shadow = fetch_directional_shadow(0u, in.world_position, in.world_normal, view_z);
     lightmap = vec4<f32>(lightmap.xyz * (shadow * 0.2 + 0.8), lightmap.w);

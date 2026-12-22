@@ -1,0 +1,288 @@
+/* Modern desktop minimap; atlas rectangles are source pixels, not layout units. */
+@spritesheet rose-minimap {
+  src: ?rose-minimap-atlas;
+  rose-minimap-calendar:   0px  0px 32px 32px;
+  rose-minimap-roulette:  32px  0px 32px 32px;
+  rose-minimap-dungeon:   64px  0px 32px 32px;
+  rose-minimap-expand:     0px 32px 32px 32px;
+  rose-minimap-player:    32px 32px 32px 32px;
+  rose-minimap-north-tip: 64px 32px 32px 32px;
+}
+
+div { display: block; }
+
+#rose-minimap {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  z-index: 0;
+  pointer-events: none;
+  color: #f5edda;
+  font-family: Tahoma;
+  font-size: 13dp;
+  line-height: 16dp;
+}
+
+/* 22vmin clamped to 104–152dp; RmlUi 6.2 has vh/vw but no vmin. */
+#minimap-frame {
+  position: absolute;
+  top: 18dp;
+  right: 68dp;
+  width: 22vh;
+  height: 22vh;
+  min-width: 104dp;
+  min-height: 104dp;
+  max-width: 152dp;
+  max-height: 152dp;
+}
+
+/* Paint the circle without clipping on rounded nodes. The host masks the map image. */
+.minimap-backdrop, .minimap-rim {
+  position: absolute;
+  border-radius: 100dp;
+  pointer-events: none;
+}
+.minimap-backdrop {
+  top: -4dp;
+  right: -4dp;
+  bottom: -4dp;
+  left: -4dp;
+  background-color: #092325b3;
+  border: 3dp #142b29a6;
+}
+.minimap-rim {
+  top: -1dp;
+  right: -1dp;
+  bottom: -1dp;
+  left: -1dp;
+  border: 1dp #dfce9b;
+  z-index: 2;
+}
+
+#minimap-viewport {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  overflow: hidden;
+  clip: always;
+  pointer-events: auto;
+  cursor: grab;
+}
+#minimap-image, #minimap-markers, .minimap-status-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#minimap-image { z-index: 0; }
+#minimap-image * { pointer-events: none; }
+#minimap-image img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+#minimap-markers { z-index: 1; }
+
+/* Inline left/top are the marker center, relative to the viewport in dp. */
+.minimap-marker {
+  position: absolute;
+  box-sizing: border-box;
+  width: 8dp;
+  height: 8dp;
+  margin: -4dp 0 0 -4dp;
+  border: 1dp #00000099;
+  border-radius: 4dp;
+}
+.minimap-marker, .minimap-marker * { pointer-events: none; }
+.minimap-other { background-color: #dcdcdc; }
+.minimap-party { background-color: #5abeff; }
+.minimap-npc {
+  background-color: #e6c83c;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.minimap-player {
+  width: 16dp;
+  height: 16dp;
+  margin: -8dp 0 0 -8dp;
+  border: 0;
+  border-radius: 0;
+  z-index: 1;
+  transform-origin: 50% 50%;
+  decorator: image(rose-minimap-player);
+}
+
+.minimap-status-layer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+#minimap-status {
+  margin: 0 6dp;
+  padding: 3dp 6dp;
+  border-radius: 4dp;
+  background-color: #071d20f0;
+  font-size: 11dp;
+  text-align: center;
+}
+#minimap-status:empty { display: none; }
+
+.minimap-north {
+  position: absolute;
+  top: -10dp;
+  left: 50%;
+  width: 16dp;
+  margin-left: -8dp;
+  z-index: 2;
+  text-align: center;
+  font-family: Georgia;
+  font-size: 12dp;
+  font-weight: bold;
+  font-effect: shadow(0dp 1dp #102322);
+}
+.minimap-north-tip {
+  width: 8dp;
+  height: 8dp;
+  margin: 0 auto;
+  decorator: image(rose-minimap-north-tip);
+}
+.minimap-titlebar {
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  height: 24dp;
+  padding-top: 5dp;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 11dp;
+  font-weight: bold;
+  letter-spacing: 1dp;
+  font-effect: shadow(0dp 1dp #102322);
+  pointer-events: none;
+}
+#minimap-zone-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.minimap-button {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36dp;
+  height: 36dp;
+  border: 1dp #dfce9bcc;
+  border-radius: 24dp;
+  background-color: #092a2deb;
+  z-index: 3;
+  pointer-events: auto;
+  cursor: pointer;
+  tab-index: auto;
+}
+.minimap-button span { pointer-events: none; }
+.minimap-button:hover, .minimap-button:focus { background-color: #20514ef5; border-color: #dfce9b; }
+.minimap-button:active { background-color: #123c3bf5; }
+.minimap-button.minimap-disabled { opacity: .48; pointer-events: none; tab-index: none; }
+.minimap-pictogram { width: 18dp; height: 18dp; pointer-events: none; }
+#minimap-expand .minimap-pictogram { width: 22dp; height: 22dp; decorator: image(rose-minimap-expand); }
+#minimap-calendar .minimap-pictogram { decorator: image(rose-minimap-calendar); }
+#minimap-roulette .minimap-pictogram { decorator: image(rose-minimap-roulette); }
+#minimap-dungeon .minimap-pictogram { decorator: image(rose-minimap-dungeon); }
+
+#minimap-expand { right: -10dp; bottom: -4dp; }
+#minimap-calendar { left: -10dp; bottom: -4dp; }
+#minimap-roulette { left: -10dp; bottom: 38dp; }
+#minimap-dungeon { left: -10dp; bottom: 80dp; }
+#minimap-close, #minimap-coords, .minimap-zoom-controls { display: none; }
+
+/* Expanded: the same layers and IDs, with a rectangular viewport between bars. */
+#rose-minimap.minimap-expanded { z-index: 1.5; }
+.minimap-expanded #minimap-frame {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  max-height: none;
+  background-color: #071d20f7;
+  pointer-events: auto;
+}
+.minimap-expanded .minimap-backdrop, .minimap-expanded .minimap-rim,
+.minimap-expanded .minimap-north, .minimap-expanded #minimap-expand { display: none; }
+.minimap-expanded #minimap-viewport { top: 52dp; bottom: 22dp; }
+.minimap-expanded .minimap-titlebar {
+  top: 0;
+  height: 52dp;
+  padding: 16dp 156dp 10dp;
+  border-bottom: 1dp #dfce9b59;
+  font-size: 13dp;
+  line-height: 20dp;
+}
+.minimap-expanded #minimap-coords {
+  display: block;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 22dp;
+  line-height: 22dp;
+  text-align: center;
+  pointer-events: none;
+}
+.minimap-expanded #minimap-calendar, .minimap-expanded #minimap-roulette, .minimap-expanded #minimap-dungeon {
+  top: 6dp;
+  bottom: auto;
+  width: 40dp;
+  height: 40dp;
+}
+.minimap-expanded #minimap-calendar { left: 10dp; }
+.minimap-expanded #minimap-roulette { left: 58dp; }
+.minimap-expanded #minimap-dungeon { left: 106dp; }
+.minimap-expanded .minimap-pictogram { width: 20dp; height: 20dp; }
+.minimap-expanded #minimap-close {
+  display: flex;
+  top: 4dp;
+  right: 76dp; /* Leave the native launcher's top-right slot free. */
+  width: 44dp;
+  height: 44dp;
+}
+.minimap-expanded .minimap-zoom-controls {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2dp;
+  right: 8dp;
+  bottom: 8dp;
+  z-index: 3;
+  pointer-events: none;
+}
+.minimap-zoom-controls .minimap-button {
+  position: relative;
+  width: 44dp;
+  height: 44dp;
+  font-size: 22dp;
+}
+
+@media (orientation: portrait) {
+  #minimap-frame { width: 22vw; height: 22vw; }
+}
+@media (max-width: 480dp) {
+  #minimap-frame { width: 88dp; height: 88dp; min-width: 0; min-height: 0; top: 90dp; }
+  .minimap-titlebar { font-size: 9dp; }
+}

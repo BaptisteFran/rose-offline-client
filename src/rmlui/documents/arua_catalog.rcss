@@ -1,0 +1,136 @@
+/* Keep the close button reachable over the collapsed launcher on short screens. */
+#arua-catalog-root { z-index: 2.1; }
+.progression-root .arua-hidden { display: none; }
+
+#arua-catalog-titlebar {
+  display: flex;
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 19px;
+  word-break: break-word;
+}
+#arua-catalog-titlebar > span { min-width: 0; pointer-events: none; }
+
+.arua-catalog-intro {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 5px;
+  line-height: 17px;
+  word-break: break-word;
+}
+.arua-catalog-intro > div { min-width: 0; }
+.arua-mark {
+  display: block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin: 4px 1px 0;
+  background-color: #ffd682;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.arua-note { color: #bbd0c8; font-size: 12px; line-height: 16px; }
+.arua-catalog-intro .arua-note { margin-top: 3px; }
+
+.arua-catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 0 4px;
+}
+/* This box is the frame for the host's egui editor. */
+#arua-catalog-search {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: 28px;
+  border: 1px #dfce9b6b;
+  border-radius: 4px;
+  background-color: #031d23cc;
+  cursor: text;
+}
+#arua-catalog-search.arua-focused { border-color: #dfce9b; }
+#arua-catalog-suggestions, .arua-lesson {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  gap: 8px;
+  padding: 4px 8px;
+  line-height: 16px;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+}
+#arua-catalog-suggestions { min-width: 0; justify-content: flex-start; }
+#arua-catalog-suggestions > span { min-width: 0; }
+#arua-catalog-suggestions-mark {
+  flex: 0 0 16px;
+  box-sizing: border-box;
+  height: 16px;
+  border: 1px #dfce9b94;
+  border-radius: 3px;
+  background-color: #041e24cc;
+  color: #ffd682;
+  font-size: 12px;
+  line-height: 14px;
+  text-align: center;
+}
+#arua-catalog-storage {
+  flex-shrink: 0;
+  margin-bottom: 6px;
+  padding: 0 4px;
+  color: #ffd682;
+  word-break: break-word;
+}
+
+#arua-catalog-list {
+  display: block;
+  margin-top: 0;
+  padding: 6px;
+  border-radius: 0;
+  word-break: break-word;
+}
+.arua-category {
+  margin: 8px 0 4px;
+  padding: 0 2px 3px;
+  border-bottom: 1px #dfce9b47;
+  color: #ffd682;
+  font-size: 12px;
+  font-weight: bold;
+}
+.arua-category:first-child { margin-top: 0; }
+.arua-lesson {
+  justify-content: space-between;
+  width: 100%;
+  min-height: 32px;
+  margin-bottom: 4px;
+}
+.arua-lesson-title { flex: 1 1 0px; min-width: 0; }
+.arua-lesson-badge { min-width: 0; max-width: 45%; color: #ffd682; font-size: 11px; text-align: right; }
+.arua-reading { padding: 2px; line-height: 18px; }
+.arua-reading-step { margin-top: 6px; padding-top: 6px; border-top: 1px #dfce9b47; }
+
+.rose-classic .arua-note { color: #bebebe; }
+.rose-classic #arua-catalog-search, .rose-classic #arua-catalog-suggestions-mark {
+  border-color: #777;
+  background-color: #28282866;
+}
+.rose-classic #arua-catalog-search.arua-focused { border-color: #ccc; }
+.rose-classic .arua-category, .rose-classic .arua-reading-step { border-color: #777; }
+
+@media (max-height: 320px) {
+  #arua-catalog-titlebar { height: 36px; margin-bottom: 4px; padding-right: 40px; line-height: 17px; }
+  #arua-catalog-close { width: 32px; height: 32px; }
+  #arua-catalog-close .progression-close-face { top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 11px; }
+  .arua-catalog-intro, .arua-catalog-controls, #arua-catalog-storage { margin-bottom: 4px; }
+  /* The intro yields its height before the lesson list loses its viewport. */
+  #arua-catalog-list { min-height: 36px; }
+}

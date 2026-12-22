@@ -1,0 +1,19 @@
+<rml>
+<head>
+  <title>RoseBrowser Confirmation</title>
+  <link type="text/rcss" href="message_box.rcss" />
+</head>
+<body id="message-box-root" class="progression-root">
+  <img id="message-box-layer" src="?rose-message-box-layer" />
+  <div id="message-box-backdrop"/>
+  <div id="message-box-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="message-box-message" class="progression-well progression-scroll"/>
+    <div id="message-box-actions">
+      <button id="message-box-ok" class="progression-button"><span>OK</span></button>
+      <button id="message-box-cancel" class="progression-button"><span>Cancel</span></button>
+    </div>
+  </div>
+</body>
+</rml>

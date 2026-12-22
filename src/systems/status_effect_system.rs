@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use rose_data::StatusEffectType;
 use rose_game_common::components::{
-    AbilityValues, ActiveStatusEffectRegen, HealthPoints, ManaPoints, StatusEffects,
-    StatusEffectsRegen,
+    AbilityValues, ActiveStatusEffectRegen, EffectivePlayerStats, HealthPoints, ManaPoints,
+    StatusEffects, StatusEffectsRegen,
 };
 
 use crate::resources::GameData;
@@ -28,6 +28,7 @@ fn update_status_effect_regen(regen: &mut ActiveStatusEffectRegen, time: &Time) 
 pub fn status_effect_system(
     mut query: Query<(
         &AbilityValues,
+        Option<&EffectivePlayerStats>,
         &mut HealthPoints,
         Option<&mut ManaPoints>,
         &StatusEffects,
@@ -38,6 +39,7 @@ pub fn status_effect_system(
 ) {
     for (
         ability_values,
+        effective_stats,
         mut health_points,
         mut mana_points,
         status_effects,
@@ -65,8 +67,14 @@ pub fn status_effect_system(
                             let regen = update_status_effect_regen(status_effect_regen, &time);
 
                             // Update hp
-                            let max_hp = ability_values.get_max_health();
-                            health_points.hp = i32::min(health_points.hp + regen, max_hp);
+                            let max_hp = effective_stats.map_or_else(
+                                || ability_values.get_max_health(),
+                                |stats| stats.max_health,
+                            );
+                            // Current HP may arrive before a snapshot with the new maximum.
+                            if effective_stats.is_none() || health_points.hp <= max_hp {
+                                health_points.hp = i32::min(health_points.hp + regen, max_hp);
+                            }
 
                             // Expire when reach max hp
                             if health_points.hp == max_hp {
@@ -83,8 +91,13 @@ pub fn status_effect_system(
                                 let regen = update_status_effect_regen(status_effect_regen, &time);
 
                                 // Update mp
-                                let max_mp = ability_values.get_max_mana();
-                                mana_points.mp = i32::min(mana_points.mp + regen, max_mp);
+                                let max_mp = effective_stats.map_or_else(
+                                    || ability_values.get_max_mana(),
+                                    |stats| stats.max_mana,
+                                );
+                                if effective_stats.is_none() || mana_points.mp <= max_mp {
+                                    mana_points.mp = i32::min(mana_points.mp + regen, max_mp);
+                                }
 
                                 // Expire when reach max mp
                                 if mana_points.mp == max_mp {

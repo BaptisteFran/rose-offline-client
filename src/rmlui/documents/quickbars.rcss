@@ -1,0 +1,146 @@
+/* Modern desktop skin from mobile-desktop-hud.less, over the desktop slot geometry. */
+div { display: block; }
+
+#rose-quickbars {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: transparent;
+  pointer-events: none;
+  color: #f5edda;
+  font-family: Tahoma;
+  font-size: 13px;
+  line-height: 15px;
+}
+
+/* 12 × (40px + 4px margins) + 5px + 26px padding + 2px border. */
+.quick-bar {
+  position: absolute;
+  left: 50%;
+  margin-left: -280.5px;
+  width: 561px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 5px 26px 5px 5px;
+  border: 1px #dfce9b7a;
+  border-radius: 6px;
+  decorator: vertical-gradient(#1e5351cc #07232ad1);
+  pointer-events: auto;
+}
+
+#quickbar { bottom: 10px; }
+#quickbar2 { bottom: 78px; }
+
+.quick-drag {
+  width: 100%;
+  height: 8px;
+  margin: -5px -5px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: move;
+}
+.quick-drag:hover { background-color: #70aa931f; }
+.quick-locked .quick-drag { cursor: default; }
+.quick-grip { display: flex; width: 40px; height: 1px; pointer-events: none; }
+.quick-grip-left { width: 20px; decorator: horizontal-gradient(transparent #dfce9b80); }
+.quick-grip-right { width: 20px; decorator: horizontal-gradient(#dfce9b80 transparent); }
+
+.quick-slots { display: flex; }
+.quick-slot {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  margin: 2px;
+  box-sizing: border-box;
+  border: 1px #dfce9b66;
+  border-radius: 4px;
+  decorator: vertical-gradient(#376b6152 #041e25a6);
+  cursor: pointer;
+}
+.quick-slot:hover { border-color: #dfce9b; }
+
+.quick-content, .quick-cooldown {
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 40px;
+  pointer-events: none;
+}
+.quick-content { height: 40px; z-index: 0; }
+.quick-cooldown { height: 0; z-index: 1; background-color: #000000ad; }
+.slot-icon { position: absolute; top: 0; left: 0; width: 40px; height: 40px; pointer-events: none; }
+/* Item counts and centered key hints need separate rows in the same slot. */
+.slot-count {
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  min-width: 15px;
+  padding: 0 2px;
+  text-align: center;
+  background-color: #141414b3;
+  pointer-events: none;
+}
+
+.quick-level, .quick-key {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  text-align: center;
+  font-size: 10px;
+  line-height: 12px;
+  pointer-events: none;
+}
+.quick-level { top: -1px; padding: 0 2px; background-color: #03191fc7; }
+.quick-level:empty { display: none; }
+.quick-key {
+  bottom: -1px;
+  border-radius: 0 0 3px 3px;
+  decorator: vertical-gradient(transparent #03191fd1);
+  font-effect: shadow(0px 1px #061f24);
+}
+
+.quick-lock {
+  position: absolute;
+  top: 50%;
+  margin-top: -10px;
+  right: 4px;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 1px #dfce9b4d;
+  border-radius: 10px;
+  background-color: #0b3135b3;
+  tab-index: auto;
+  cursor: pointer;
+}
+.quick-lock:hover, .quick-lock:focus { border-color: #dfce9b; background-color: #37776be0; }
+.quick-locked .quick-lock, .quick-lock:active { border-color: #dfce9b; background-color: #4d7058d9; }
+
+/* Use geometry instead of requiring a platform emoji face for the padlock. */
+.quick-lock-body, .quick-shackle { position: absolute; pointer-events: none; }
+.quick-lock-body { top: 8px; left: 5px; width: 8px; height: 6px; border-radius: 1px; background-color: #f5edda; }
+.quick-shackle { top: 4px; left: 9px; width: 4px; height: 4px; border: 1px #f5edda; border-bottom-width: 0; border-radius: 3px 3px 0 0; }
+.quick-locked .quick-shackle { left: 6px; }
+
+@media (max-width: 572px) and (min-height: 501px) {
+  .quick-bar { left: 6px; right: 6px; width: auto; margin-left: 0; }
+  .quick-slots { flex-wrap: wrap; }
+}
+
+/* Shared short-window exception from mobile.less, not the touch fan. */
+@media (max-height: 500px) {
+  .quick-bar { width: 393px; margin-left: -196.5px; }
+  #quickbar2 { bottom: 69px; }
+  .quick-slot { width: 28px; height: 28px; margin: 1px; }
+  .quick-content { top: 1px; left: 1px; transform-origin: 0px 0px; transform: scale(.65); }
+  .quick-cooldown { top: 1px; left: 1px; width: 26px; }
+  .quick-key { font-size: 8px; line-height: 10px; }
+}
+
+#rose-quickbars .quick-hidden { display: none; }

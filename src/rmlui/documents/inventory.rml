@@ -1,0 +1,188 @@
+<rml>
+<head>
+  <title>RoseBrowser Inventory</title>
+  <link type="text/rcss" href="inventory.rcss" />
+</head>
+<body id="rose-inventory">
+  <div id="inventory-placement">
+    <div id="inventory-window" class="inv-hidden">
+      <div class="inv-corner inv-corner-tl"/><div class="inv-corner inv-corner-tr"/>
+      <div class="inv-corner inv-corner-bl"/><div class="inv-corner inv-corner-br"/>
+      <div id="inventory-titlebar">Inventory</div>
+      <div id="inventory-close" class="inv-button"><div class="inv-close-face"/><div class="inv-button-label">X</div></div>
+      <div id="inventory-scroll">
+        <tabset id="inventory-views" class="inv-tabset">
+          <tab id="inventory-tab-avatar"><div class="inv-button-label">Avatar</div></tab>
+          <tab id="inventory-tab-costume"><div class="inv-button-label">Costume</div></tab>
+          <tab id="inventory-tab-pat"><div class="inv-button-label">PAT</div></tab>
+          <panel id="inventory-avatar">
+            <div class="inv-gear">
+              <div class="inv-gear-column">
+                <div id="equip-slot-10" class="inv-slot"/><br/>
+                <div id="equip-slot-9" class="inv-slot"/><br/>
+                <div id="equip-slot-11" class="inv-slot"/>
+              </div>
+              <div class="inv-gear-middle">
+                <div class="inv-gear-column">
+                  <div id="equip-slot-1" class="inv-slot"/><br/>
+                  <div id="equip-slot-7" class="inv-slot"/><br/>
+                  <div id="equip-slot-5" class="inv-slot"/>
+                </div>
+                <div class="inv-gear-column">
+                  <div id="equip-slot-2" class="inv-slot"/><br/>
+                  <div id="equip-slot-3" class="inv-slot"/><br/>
+                  <div id="equip-slot-6" class="inv-slot"/>
+                </div>
+                <div class="inv-gear-column">
+                  <div id="equip-slot-4" class="inv-slot"/><br/>
+                  <div id="equip-slot-8" class="inv-slot"/>
+                </div>
+              </div>
+              <div class="inv-gear-column">
+                <div id="ammo-slot-0" class="inv-slot"/><br/>
+                <div id="ammo-slot-1" class="inv-slot"/><br/>
+                <div id="ammo-slot-2" class="inv-slot"/>
+              </div>
+            </div>
+            <tabset id="inventory-avatar-pages" class="inv-tabset inv-bag">
+              <tab id="inventory-avatar-tab-equipment"><div class="inv-button-label">Equipment</div></tab>
+              <tab id="inventory-avatar-tab-consume"><div class="inv-button-label">Consume</div></tab>
+              <tab id="inventory-avatar-tab-material"><div class="inv-button-label">Material</div></tab>
+              <panel id="inventory-avatar-equipment">
+                <div class="inv-grid">
+                  <div id="inventory-slot-1" class="inv-slot"/><div id="inventory-slot-2" class="inv-slot"/><div id="inventory-slot-3" class="inv-slot"/><div id="inventory-slot-4" class="inv-slot"/><div id="inventory-slot-5" class="inv-slot"/><div id="inventory-slot-6" class="inv-slot"/><br/>
+                  <div id="inventory-slot-7" class="inv-slot"/><div id="inventory-slot-8" class="inv-slot"/><div id="inventory-slot-9" class="inv-slot"/><div id="inventory-slot-10" class="inv-slot"/><div id="inventory-slot-11" class="inv-slot"/><div id="inventory-slot-12" class="inv-slot"/><br/>
+                  <div id="inventory-slot-13" class="inv-slot"/><div id="inventory-slot-14" class="inv-slot"/><div id="inventory-slot-15" class="inv-slot"/><div id="inventory-slot-16" class="inv-slot"/><div id="inventory-slot-17" class="inv-slot"/><div id="inventory-slot-18" class="inv-slot"/><br/>
+                  <div id="inventory-slot-19" class="inv-slot"/><div id="inventory-slot-20" class="inv-slot"/><div id="inventory-slot-21" class="inv-slot"/><div id="inventory-slot-22" class="inv-slot"/><div id="inventory-slot-23" class="inv-slot"/><div id="inventory-slot-24" class="inv-slot"/><br/>
+                  <div id="inventory-slot-25" class="inv-slot"/><div id="inventory-slot-26" class="inv-slot"/><div id="inventory-slot-27" class="inv-slot"/><div id="inventory-slot-28" class="inv-slot"/><div id="inventory-slot-29" class="inv-slot"/><div id="inventory-slot-30" class="inv-slot"/><br/>
+                </div>
+                <div id="inventory-sort-0" class="inv-button inv-sort" data-page="0"><div class="inv-button-label">Sort</div></div>
+              </panel>
+              <panel id="inventory-avatar-consume">
+                <div class="inv-grid">
+                  <div id="inventory-slot-31" class="inv-slot"/><div id="inventory-slot-32" class="inv-slot"/><div id="inventory-slot-33" class="inv-slot"/><div id="inventory-slot-34" class="inv-slot"/><div id="inventory-slot-35" class="inv-slot"/><div id="inventory-slot-36" class="inv-slot"/><br/>
+                  <div id="inventory-slot-37" class="inv-slot"/><div id="inventory-slot-38" class="inv-slot"/><div id="inventory-slot-39" class="inv-slot"/><div id="inventory-slot-40" class="inv-slot"/><div id="inventory-slot-41" class="inv-slot"/><div id="inventory-slot-42" class="inv-slot"/><br/>
+                  <div id="inventory-slot-43" class="inv-slot"/><div id="inventory-slot-44" class="inv-slot"/><div id="inventory-slot-45" class="inv-slot"/><div id="inventory-slot-46" class="inv-slot"/><div id="inventory-slot-47" class="inv-slot"/><div id="inventory-slot-48" class="inv-slot"/><br/>
+                  <div id="inventory-slot-49" class="inv-slot"/><div id="inventory-slot-50" class="inv-slot"/><div id="inventory-slot-51" class="inv-slot"/><div id="inventory-slot-52" class="inv-slot"/><div id="inventory-slot-53" class="inv-slot"/><div id="inventory-slot-54" class="inv-slot"/><br/>
+                  <div id="inventory-slot-55" class="inv-slot"/><div id="inventory-slot-56" class="inv-slot"/><div id="inventory-slot-57" class="inv-slot"/><div id="inventory-slot-58" class="inv-slot"/><div id="inventory-slot-59" class="inv-slot"/><div id="inventory-slot-60" class="inv-slot"/><br/>
+                </div>
+                <div id="inventory-sort-1" class="inv-button inv-sort" data-page="1"><div class="inv-button-label">Sort</div></div>
+              </panel>
+              <panel id="inventory-avatar-material">
+                <div class="inv-grid">
+                  <div id="inventory-slot-61" class="inv-slot"/><div id="inventory-slot-62" class="inv-slot"/><div id="inventory-slot-63" class="inv-slot"/><div id="inventory-slot-64" class="inv-slot"/><div id="inventory-slot-65" class="inv-slot"/><div id="inventory-slot-66" class="inv-slot"/><br/>
+                  <div id="inventory-slot-67" class="inv-slot"/><div id="inventory-slot-68" class="inv-slot"/><div id="inventory-slot-69" class="inv-slot"/><div id="inventory-slot-70" class="inv-slot"/><div id="inventory-slot-71" class="inv-slot"/><div id="inventory-slot-72" class="inv-slot"/><br/>
+                  <div id="inventory-slot-73" class="inv-slot"/><div id="inventory-slot-74" class="inv-slot"/><div id="inventory-slot-75" class="inv-slot"/><div id="inventory-slot-76" class="inv-slot"/><div id="inventory-slot-77" class="inv-slot"/><div id="inventory-slot-78" class="inv-slot"/><br/>
+                  <div id="inventory-slot-79" class="inv-slot"/><div id="inventory-slot-80" class="inv-slot"/><div id="inventory-slot-81" class="inv-slot"/><div id="inventory-slot-82" class="inv-slot"/><div id="inventory-slot-83" class="inv-slot"/><div id="inventory-slot-84" class="inv-slot"/><br/>
+                  <div id="inventory-slot-85" class="inv-slot"/><div id="inventory-slot-86" class="inv-slot"/><div id="inventory-slot-87" class="inv-slot"/><div id="inventory-slot-88" class="inv-slot"/><div id="inventory-slot-89" class="inv-slot"/><div id="inventory-slot-90" class="inv-slot"/><br/>
+                </div>
+                <div id="inventory-sort-2" class="inv-button inv-sort" data-page="2"><div class="inv-button-label">Sort</div></div>
+              </panel>
+            </tabset>
+            <div class="inv-stat-row">
+              <div class="inv-stat"><div>Weight</div><div id="inventory-weight" class="inv-value"/></div>
+              <div class="inv-stat">
+                <div id="inventory-drop-zulies" title="Drop Zulies"><div class="inv-zulies-label">Zulies</div></div>
+                <div id="inventory-zulies" class="inv-value"/>
+              </div>
+            </div>
+          </panel>
+          <panel id="inventory-costume">
+            <div class="inv-gear">
+              <div class="inv-gear-column">
+                <div id="costume-equip-slot-10" class="inv-slot"/><br/>
+                <div id="costume-equip-slot-9" class="inv-slot"/><br/>
+                <div id="costume-equip-slot-11" class="inv-slot"/>
+              </div>
+              <div class="inv-gear-middle">
+                <div class="inv-gear-column">
+                  <div id="costume-slot-1" class="inv-slot"/><br/>
+                  <div id="costume-slot-7" class="inv-slot"/><br/>
+                  <div id="costume-slot-5" class="inv-slot"/>
+                </div>
+                <div class="inv-gear-column">
+                  <div id="costume-slot-2" class="inv-slot"/><br/>
+                  <div id="costume-slot-3" class="inv-slot"/><br/>
+                  <div id="costume-slot-6" class="inv-slot"/>
+                </div>
+                <div class="inv-gear-column">
+                  <div id="costume-slot-4" class="inv-slot"/><br/>
+                  <div id="costume-slot-8" class="inv-slot"/>
+                </div>
+              </div>
+              <div class="inv-gear-column">
+                <div id="costume-ammo-slot-0" class="inv-slot"/><br/>
+                <div id="costume-ammo-slot-1" class="inv-slot"/><br/>
+                <div id="costume-ammo-slot-2" class="inv-slot"/>
+              </div>
+            </div>
+            <tabset id="inventory-costume-pages" class="inv-tabset inv-bag">
+              <tab id="inventory-costume-tab-equipment"><div class="inv-button-label">Equipment</div></tab>
+              <tab id="inventory-costume-tab-consume"><div class="inv-button-label">Consume</div></tab>
+              <tab id="inventory-costume-tab-material"><div class="inv-button-label">Material</div></tab>
+              <panel id="inventory-costume-equipment">
+                <div class="inv-grid">
+                  <div id="costume-inventory-slot-1" class="inv-slot"/><div id="costume-inventory-slot-2" class="inv-slot"/><div id="costume-inventory-slot-3" class="inv-slot"/><div id="costume-inventory-slot-4" class="inv-slot"/><div id="costume-inventory-slot-5" class="inv-slot"/><div id="costume-inventory-slot-6" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-7" class="inv-slot"/><div id="costume-inventory-slot-8" class="inv-slot"/><div id="costume-inventory-slot-9" class="inv-slot"/><div id="costume-inventory-slot-10" class="inv-slot"/><div id="costume-inventory-slot-11" class="inv-slot"/><div id="costume-inventory-slot-12" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-13" class="inv-slot"/><div id="costume-inventory-slot-14" class="inv-slot"/><div id="costume-inventory-slot-15" class="inv-slot"/><div id="costume-inventory-slot-16" class="inv-slot"/><div id="costume-inventory-slot-17" class="inv-slot"/><div id="costume-inventory-slot-18" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-19" class="inv-slot"/><div id="costume-inventory-slot-20" class="inv-slot"/><div id="costume-inventory-slot-21" class="inv-slot"/><div id="costume-inventory-slot-22" class="inv-slot"/><div id="costume-inventory-slot-23" class="inv-slot"/><div id="costume-inventory-slot-24" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-25" class="inv-slot"/><div id="costume-inventory-slot-26" class="inv-slot"/><div id="costume-inventory-slot-27" class="inv-slot"/><div id="costume-inventory-slot-28" class="inv-slot"/><div id="costume-inventory-slot-29" class="inv-slot"/><div id="costume-inventory-slot-30" class="inv-slot"/><br/>
+                </div>
+              </panel>
+              <panel id="inventory-costume-consume">
+                <div class="inv-grid">
+                  <div id="costume-inventory-slot-31" class="inv-slot"/><div id="costume-inventory-slot-32" class="inv-slot"/><div id="costume-inventory-slot-33" class="inv-slot"/><div id="costume-inventory-slot-34" class="inv-slot"/><div id="costume-inventory-slot-35" class="inv-slot"/><div id="costume-inventory-slot-36" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-37" class="inv-slot"/><div id="costume-inventory-slot-38" class="inv-slot"/><div id="costume-inventory-slot-39" class="inv-slot"/><div id="costume-inventory-slot-40" class="inv-slot"/><div id="costume-inventory-slot-41" class="inv-slot"/><div id="costume-inventory-slot-42" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-43" class="inv-slot"/><div id="costume-inventory-slot-44" class="inv-slot"/><div id="costume-inventory-slot-45" class="inv-slot"/><div id="costume-inventory-slot-46" class="inv-slot"/><div id="costume-inventory-slot-47" class="inv-slot"/><div id="costume-inventory-slot-48" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-49" class="inv-slot"/><div id="costume-inventory-slot-50" class="inv-slot"/><div id="costume-inventory-slot-51" class="inv-slot"/><div id="costume-inventory-slot-52" class="inv-slot"/><div id="costume-inventory-slot-53" class="inv-slot"/><div id="costume-inventory-slot-54" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-55" class="inv-slot"/><div id="costume-inventory-slot-56" class="inv-slot"/><div id="costume-inventory-slot-57" class="inv-slot"/><div id="costume-inventory-slot-58" class="inv-slot"/><div id="costume-inventory-slot-59" class="inv-slot"/><div id="costume-inventory-slot-60" class="inv-slot"/><br/>
+                </div>
+              </panel>
+              <panel id="inventory-costume-material">
+                <div class="inv-grid">
+                  <div id="costume-inventory-slot-61" class="inv-slot"/><div id="costume-inventory-slot-62" class="inv-slot"/><div id="costume-inventory-slot-63" class="inv-slot"/><div id="costume-inventory-slot-64" class="inv-slot"/><div id="costume-inventory-slot-65" class="inv-slot"/><div id="costume-inventory-slot-66" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-67" class="inv-slot"/><div id="costume-inventory-slot-68" class="inv-slot"/><div id="costume-inventory-slot-69" class="inv-slot"/><div id="costume-inventory-slot-70" class="inv-slot"/><div id="costume-inventory-slot-71" class="inv-slot"/><div id="costume-inventory-slot-72" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-73" class="inv-slot"/><div id="costume-inventory-slot-74" class="inv-slot"/><div id="costume-inventory-slot-75" class="inv-slot"/><div id="costume-inventory-slot-76" class="inv-slot"/><div id="costume-inventory-slot-77" class="inv-slot"/><div id="costume-inventory-slot-78" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-79" class="inv-slot"/><div id="costume-inventory-slot-80" class="inv-slot"/><div id="costume-inventory-slot-81" class="inv-slot"/><div id="costume-inventory-slot-82" class="inv-slot"/><div id="costume-inventory-slot-83" class="inv-slot"/><div id="costume-inventory-slot-84" class="inv-slot"/><br/>
+                  <div id="costume-inventory-slot-85" class="inv-slot"/><div id="costume-inventory-slot-86" class="inv-slot"/><div id="costume-inventory-slot-87" class="inv-slot"/><div id="costume-inventory-slot-88" class="inv-slot"/><div id="costume-inventory-slot-89" class="inv-slot"/><div id="costume-inventory-slot-90" class="inv-slot"/><br/>
+                </div>
+              </panel>
+            </tabset>
+            <div class="inv-stat-row">
+              <div class="inv-stat"><div>Weight</div><div id="inventory-costume-weight" class="inv-value"/></div>
+              <div class="inv-stat"><div>Zulies</div><div id="inventory-costume-zulies" class="inv-value"/></div>
+            </div>
+          </panel>
+          <panel id="inventory-pat">
+            <div class="inv-pat-equipped">
+              <div id="vehicle-slot-0" class="inv-slot"/><div id="vehicle-slot-1" class="inv-slot"/>
+              <div id="vehicle-slot-2" class="inv-slot"/><div id="vehicle-slot-3" class="inv-slot"/>
+            </div>
+            <div class="inv-stat-row">
+              <div class="inv-stat"><div>Type</div><div id="inventory-pat-type" class="inv-value">-</div></div>
+            </div>
+            <div class="inv-stat-row">
+              <div class="inv-stat"><div>Attack</div><div id="inventory-pat-attack" class="inv-value"/></div>
+              <div class="inv-stat"><div>Defense</div><div id="inventory-pat-defense" class="inv-value"/></div>
+              <div class="inv-stat"><div>M-Spd</div><div id="inventory-pat-move-speed" class="inv-value"/></div>
+            </div>
+            <div class="inv-stat-row">
+              <div class="inv-stat"><div>Fuel</div><div id="inventory-pat-fuel" class="inv-value"/></div>
+              <div class="inv-stat"><div>M-Def</div><div id="inventory-pat-magic-defense" class="inv-value"/></div>
+              <div class="inv-stat"><div>A-Spd</div><div id="inventory-pat-attack-speed" class="inv-value"/></div>
+            </div>
+            <div class="inv-pat-heading">Equipment</div>
+            <div id="inventory-pat-grid" class="inv-grid">
+              <div id="inventory-slot-91" class="inv-slot"/><div id="inventory-slot-92" class="inv-slot"/><div id="inventory-slot-93" class="inv-slot"/><div id="inventory-slot-94" class="inv-slot"/><div id="inventory-slot-95" class="inv-slot"/><div id="inventory-slot-96" class="inv-slot"/>
+              <div id="inventory-slot-97" class="inv-slot"/><div id="inventory-slot-98" class="inv-slot"/><div id="inventory-slot-99" class="inv-slot"/><div id="inventory-slot-100" class="inv-slot"/><div id="inventory-slot-101" class="inv-slot"/><div id="inventory-slot-102" class="inv-slot"/>
+              <div id="inventory-slot-103" class="inv-slot"/><div id="inventory-slot-104" class="inv-slot"/><div id="inventory-slot-105" class="inv-slot"/><div id="inventory-slot-106" class="inv-slot"/><div id="inventory-slot-107" class="inv-slot"/><div id="inventory-slot-108" class="inv-slot"/>
+              <div id="inventory-slot-109" class="inv-slot"/><div id="inventory-slot-110" class="inv-slot"/><div id="inventory-slot-111" class="inv-slot"/><div id="inventory-slot-112" class="inv-slot"/><div id="inventory-slot-113" class="inv-slot"/><div id="inventory-slot-114" class="inv-slot"/>
+              <div id="inventory-slot-115" class="inv-slot"/><div id="inventory-slot-116" class="inv-slot"/><div id="inventory-slot-117" class="inv-slot"/><div id="inventory-slot-118" class="inv-slot"/><div id="inventory-slot-119" class="inv-slot"/><div id="inventory-slot-120" class="inv-slot"/>
+            </div>
+          </panel>
+        </tabset>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

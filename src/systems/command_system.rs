@@ -2,7 +2,9 @@ use bevy::{
     ecs::{query::WorldQuery, system::EntityCommands},
     hierarchy::DespawnRecursiveExt,
     math::{Vec3, Vec3Swizzles},
-    prelude::{AssetServer, Commands, Entity, EventWriter, Handle, Mut, Or, Query, Res, With},
+    prelude::{
+        AssetServer, Assets, Commands, Entity, EventWriter, Handle, Mut, Or, Query, Res, With,
+    },
 };
 use rand::prelude::SliceRandom;
 
@@ -11,7 +13,9 @@ use rose_data::{
 };
 use rose_file_readers::VfsPathBuf;
 use rose_game_common::{
-    components::{AbilityValues, CharacterGender, Equipment, MoveMode, MoveSpeed, Npc},
+    components::{
+        AbilityValues, CharacterGender, EffectivePlayerStats, Equipment, MoveMode, MoveSpeed, Npc,
+    },
     messages::client::ClientMessage,
 };
 
@@ -20,8 +24,8 @@ use crate::{
     components::{
         CharacterModel, ClientEntity, ClientEntityType, Command, CommandAttack, CommandCastSkill,
         CommandCastSkillState, CommandCastSkillTarget, CommandEmote, CommandMove, CommandSit, Dead,
-        FacingDirection, NextCommand, NpcModel, PersonalStore, PlayerCharacter, Position, Vehicle,
-        VehicleModel,
+        FacingDirection, NextCommand, NpcModel, PendingDamageList, PersonalStore, PlayerCharacter,
+        Position, Vehicle, VehicleModel,
     },
     events::{ClientEntityEvent, ConversationDialogEvent, PersonalStoreEvent},
     resources::{GameConnection, GameData},
@@ -30,6 +34,7 @@ use crate::{
 const NPC_MOVE_TO_DISTANCE: f32 = 250.0;
 const CHARACTER_MOVE_TO_DISTANCE: f32 = 1000.0;
 const ITEM_DROP_MOVE_TO_DISTANCE: f32 = 150.0;
+const ATTACK_RANGE_LEEWAY: f32 = 100.0;
 
 fn get_attack_animation<R: rand::Rng + ?Sized>(
     rng: &mut R,
@@ -295,8 +300,30 @@ fn update_active_motion(
     );
 }
 
-fn get_attack_animation_speed(ability_values: &AbilityValues) -> f32 {
-    i32::max(ability_values.get_attack_speed(), 30) as f32 / 100.0
+fn get_attack_animation_speed(
+    ability_values: &AbilityValues,
+    stats: Option<&EffectivePlayerStats>,
+) -> f32 {
+    stats
+        .map_or_else(
+            || ability_values.get_attack_speed(),
+            |stats| stats.attack_speed,
+        )
+        .max(30) as f32
+        / 100.0
+}
+
+// The server schedules the next attack using Attack1's full duration. Retain
+// the alternate clips, but give each the same cycle length as Attack1.
+fn attack_cycle_scale(clip: Option<&ZmoAsset>, primary: Option<&ZmoAsset>) -> f32 {
+    match (clip, primary) {
+        (Some(clip), Some(base))
+            if clip.fps > 0 && clip.num_frames > 0 && base.fps > 0 && base.num_frames > 0 =>
+        {
+            (clip.num_frames as f32 / clip.fps as f32) / (base.num_frames as f32 / base.fps as f32)
+        }
+        _ => 1.0,
+    }
 }
 
 fn get_move_animation_speed(move_speed: &MoveSpeed) -> f32 {
@@ -312,6 +339,7 @@ pub struct QueryAttackTarget<'w> {
     entity: Entity,
     position: &'w Position,
     dead: Option<&'w Dead>,
+    pending_damage: Option<&'w PendingDamageList>,
 }
 
 pub fn command_system(
@@ -332,6 +360,7 @@ pub fn command_system(
             &mut NextCommand,
             &mut FacingDirection,
             Option<&Dead>,
+            Option<&PendingDamageList>,
         ),
         Or<(With<CharacterModel>, With<NpcModel>)>,
     >,
@@ -339,9 +368,10 @@ pub fn command_system(
     query_vehicle_model: Query<&VehicleModel>,
     query_move_target: Query<(&Position, &ClientEntity)>,
     query_attack_target: Query<QueryAttackTarget>,
+    query_effective_stats: Query<&EffectivePlayerStats, With<PlayerCharacter>>,
     query_npc: Query<&Npc>,
     query_personal_store: Query<&PersonalStore>,
-    asset_server: Res<AssetServer>,
+    (asset_server, motions): (Res<AssetServer>, Res<Assets<ZmoAsset>>),
     game_connection: Option<Res<GameConnection>>,
     game_data: Res<GameData>,
     mut conversation_dialog_events: EventWriter<ConversationDialogEvent>,
@@ -365,6 +395,7 @@ pub fn command_system(
         mut next_command,
         mut facing_direction,
         dead,
+        pending_damage,
     ) in query.iter_mut()
     {
         let (
@@ -390,6 +421,19 @@ pub fn command_system(
         let vehicle_model = vehicle
             .as_ref()
             .and_then(|vehicle| query_vehicle_model.get(vehicle.vehicle_model_entity).ok());
+        let effective_stats = query_effective_stats.get(entity).ok();
+
+        if npc_model.is_some()
+            && dead.is_none()
+            && !command.is_die()
+            && !next_command.is_die()
+            && pending_damage.is_some_and(PendingDamageList::has_fatal_damage)
+        {
+            // Stop acting as soon as the server confirms the kill, even if the
+            // death animation still has a real swing or projectile to wait for.
+            *command = Command::with_stop();
+            *next_command = NextCommand::default();
+        }
 
         let requires_animation_complete = if command.is_emote() {
             // Emote has an animation, but can be interrupted by any other command
@@ -693,7 +737,10 @@ pub fn command_system(
                     if command_move_mode != move_mode {
                         entity_commands.insert((
                             *command_move_mode,
-                            MoveSpeed::new(ability_values.get_move_speed(command_move_mode)),
+                            MoveSpeed::new(effective_stats.map_or_else(
+                                || ability_values.get_move_speed(command_move_mode),
+                                |stats| stats.move_speed,
+                            )),
                         ));
                     }
                 }
@@ -798,6 +845,7 @@ pub fn command_system(
             }
             &mut Command::Attack(CommandAttack {
                 target: target_entity,
+                ..
             }) => {
                 let target = if let Ok(target) = query_attack_target.get(target_entity) {
                     target
@@ -813,15 +861,60 @@ pub fn command_system(
                     continue;
                 }
 
+                let final_swing = target.pending_damage.is_some_and(|pending| {
+                    pending.iter().any(|damage| {
+                        damage.is_delayed_weapon_kill() && damage.attacker == Some(entity)
+                    })
+                });
+                if !final_swing
+                    && target
+                        .pending_damage
+                        .is_some_and(PendingDamageList::has_fatal_damage)
+                {
+                    *next_command = NextCommand::with_stop();
+                    continue;
+                }
                 let distance = position.position.xy().distance(target.position.xy());
-
-                let attack_range = ability_values.get_attack_range() as f32;
-                if distance < attack_range {
-                    let vehicle_attack_animation =
+                let mut attack_range = effective_stats.map_or_else(
+                    || ability_values.get_attack_range(),
+                    |stats| stats.attack_range,
+                ) as f32;
+                if effective_stats.is_some()
+                    && matches!(&*command, Command::Attack(attack) if attack.target == target_entity)
+                {
+                    attack_range += ATTACK_RANGE_LEEWAY;
+                }
+                // A confirmed fatal hit has already passed the server's range check.
+                if final_swing || distance <= attack_range {
+                    let mut vehicle_attack_animation =
                         get_vehicle_attack_animation(&mut rng, vehicle_model);
-                    let attack_animation =
+                    let mut attack_animation =
                         get_attack_animation(&mut rng, character_model, npc_model, vehicle);
-                    let attack_animation_speed = get_attack_animation_speed(ability_values);
+                    let primary = if effective_stats.is_none() {
+                        None
+                    } else if vehicle.is_some() {
+                        get_vehicle_action_animation(vehicle_model, VehicleMotionAction::Attack1)
+                    } else {
+                        character_model
+                            .map(|model| &model.action_motions[CharacterMotionAction::Attack])
+                            .filter(|motion| motion.is_strong())
+                            .cloned()
+                    };
+                    if let Some(primary) = primary.as_ref() {
+                        let main = if vehicle.is_some() {
+                            &mut vehicle_attack_animation
+                        } else {
+                            &mut attack_animation
+                        };
+                        if motions.get(primary).is_none()
+                            || main.as_ref().is_none_or(|clip| motions.get(clip).is_none())
+                        {
+                            *main = Some(primary.clone());
+                        }
+                    }
+                    let base = primary.as_ref().and_then(|motion| motions.get(motion));
+                    let attack_animation_speed =
+                        get_attack_animation_speed(ability_values, effective_stats);
 
                     // Target in range, start attack
                     if (vehicle.is_none() && attack_animation.is_some())
@@ -831,28 +924,37 @@ pub fn command_system(
                         facing_direction
                             .set_desired_vector(target.position.position - position.position);
 
-                        // Update command state
-                        *command = Command::with_attack(target_entity);
+                        *command = Command::Attack(CommandAttack {
+                            target: target_entity,
+                            final_swing,
+                        });
+                        if final_swing {
+                            *next_command = NextCommand::with_stop();
+                        }
 
                         // Start attack animation
                         if let Some(motion) = attack_animation {
+                            let rate = attack_animation_speed
+                                * attack_cycle_scale(motions.get(&motion), base);
                             update_active_motion(
                                 &mut commands.entity(active_motion_entity),
                                 &mut active_motion,
                                 motion,
-                                attack_animation_speed,
+                                rate,
                                 false,
                             );
                         }
 
                         if let Some(motion) = vehicle_attack_animation {
+                            let rate = attack_animation_speed
+                                * attack_cycle_scale(motions.get(&motion), base);
                             update_active_motion(
                                 &mut commands.entity(vehicle_active_motion_entity),
                                 &mut vehicle_active_motion,
                                 motion,
-                                attack_animation_speed,
+                                rate,
                                 false,
-                            )
+                            );
                         }
                     } else {
                         // No attack animation, stop attack
@@ -1122,5 +1224,31 @@ pub fn command_system(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attack_variants_follow_the_servers_primary_cycle() {
+        let motion = |num_frames| ZmoAsset {
+            num_frames,
+            fps: 30,
+            frame_events: Vec::new(),
+            interpolation_interval: 0.1,
+            bones: Vec::new(),
+            animation_texture: None,
+        };
+        let primary = motion(37);
+        let variant = motion(43);
+        let rate = 1.75;
+        let variant_duration =
+            43.0 / 30.0 / (rate * attack_cycle_scale(Some(&variant), Some(&primary)));
+        let server_duration = 37.0 / 30.0 / rate;
+        assert!((variant_duration - server_duration).abs() < 0.0001);
+        assert_eq!(attack_cycle_scale(Some(&variant), None), 1.0);
+        assert_eq!(attack_cycle_scale(Some(&variant), Some(&motion(0))), 1.0);
     }
 }

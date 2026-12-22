@@ -1,0 +1,35 @@
+<rml>
+<head>
+  <title>RoseBrowser Titles</title>
+  <link type="text/rcss" href="achievement_titles.rcss" />
+</head>
+<body id="titles-root" class="progression-root">
+  <div id="titles-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="titles-titlebar" class="progression-titlebar">Titles</div>
+    <button type="button" id="titles-close" class="progression-button progression-close" aria-label="Close Titles">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div class="progression-tabs" role="group" aria-label="Title category">
+      <button type="button" id="titles-challenge" class="progression-button progression-tab active"><span>Challenge</span></button>
+      <button type="button" id="titles-event" class="progression-button progression-tab"><span>Event</span></button>
+    </div>
+    <div id="titles-list" class="progression-well" aria-label="Titles in this category">
+      <div id="titles-list-scroll" class="progression-scroll"/>
+    </div>
+    <div id="titles-details" class="progression-scroll progression-hidden">
+      <div id="titles-selected-name"/>
+      <div id="titles-selected-description"/>
+      <div id="titles-selected-progress"/>
+      <div id="titles-selected-bonuses"/>
+    </div>
+    <div id="titles-equipped" class="titles-summary"/>
+    <div id="titles-status" class="titles-summary" role="status"/>
+    <div class="titles-actions">
+      <button type="button" id="titles-equip" class="progression-button disabled"><span>Equip</span></button>
+      <button type="button" id="titles-remove" class="progression-button disabled"><span>Remove</span></button>
+    </div>
+  </div>
+</body>
+</rml>

@@ -1,0 +1,97 @@
+<rml>
+<head>
+  <title>Item Mall</title>
+  <link type="text/rcss" href="item_mall.rcss" />
+</head>
+<body id="item-mall-root" class="progression-root">
+  <div id="item-mall-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="item-mall-titlebar" class="progression-titlebar"><span>Item Mall</span></div>
+    <button id="item-mall-close" class="progression-button progression-close" aria-label="Close Item Mall">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="item-mall-content" class="progression-scroll">
+      <div class="item-mall-toolbar item-mall-flow">
+        <div class="item-mall-balance"><span class="item-mall-coin"/><span id="item-mall-points">— points</span></div>
+        <button id="item-mall-refresh" class="progression-button"><span>Refresh</span></button>
+        <button id="item-mall-buy-points" class="progression-button"><span>Buy Points…</span></button>
+      </div>
+      <div id="item-mall-notice" class="item-mall-notice progression-hidden"/>
+      <div id="item-mall-status" class="item-mall-muted progression-hidden"/>
+      <div id="item-mall-checkout" class="progression-well item-mall-prompt progression-hidden">
+        <div id="item-mall-checkout-status"/>
+        <div id="item-mall-checkout-actions" class="item-mall-flow item-mall-actions">
+          <button id="item-mall-checkout-open" class="progression-button"><span>Open checkout in browser</span></button>
+          <button id="item-mall-checkout-cancel" class="progression-button"><span>Cancel checkout</span></button>
+        </div>
+      </div>
+      <div id="item-mall-confirmation" class="progression-well item-mall-prompt progression-hidden">
+        <div id="item-mall-confirm-text"/>
+        <div class="item-mall-muted">The server applies the current catalog price.</div>
+        <div class="item-mall-flow item-mall-actions">
+          <button id="item-mall-confirm-buy" class="progression-button progression-learn"><span>Confirm purchase</span></button>
+          <button id="item-mall-confirm-cancel" class="progression-button"><span>Cancel</span></button>
+        </div>
+      </div>
+      <div id="item-mall-browser" class="item-mall-browser">
+        <div class="item-mall-query item-mall-flow">
+          <button id="item-mall-catalog" class="progression-button active"><span>Catalog</span></button>
+          <button id="item-mall-purchases" class="progression-button"><span id="item-mall-purchases-label">Purchases (0)</span></button>
+          <div class="item-mall-search-group">
+            <div id="item-mall-search"/>
+            <button id="item-mall-search-clear" class="progression-button" aria-label="Clear search"><span>×</span></button>
+          </div>
+        </div>
+        <div class="item-mall-body">
+          <div id="item-mall-categories" class="progression-well progression-scroll item-mall-side">
+            <div class="item-mall-section-label">Categories</div>
+            <div id="item-mall-filter-options" class="item-mall-filters"/>
+          </div>
+          <div class="item-mall-main">
+            <div class="item-mall-heading item-mall-flow">
+              <div id="item-mall-results-title">All Items</div>
+              <div id="item-mall-results-count" class="item-mall-muted"/>
+            </div>
+            <div id="item-mall-sort" class="item-mall-sort item-mall-flow">
+              <button id="item-mall-sort-recommended" class="progression-button active"><span>Recommended</span></button>
+              <button id="item-mall-sort-az" class="progression-button"><span>A–Z</span></button>
+            </div>
+            <div id="item-mall-results" class="progression-well">
+              <div class="progression-scroll item-mall-list"><div class="progression-empty">Loading the catalog…</div></div>
+            </div>
+            <div id="item-mall-pager" class="item-mall-pager item-mall-flow progression-hidden">
+              <button id="item-mall-page-prev" class="progression-button" aria-label="Previous page"><span>‹</span></button>
+              <div id="item-mall-page" class="item-mall-muted"/>
+              <button id="item-mall-page-next" class="progression-button" aria-label="Next page"><span>›</span></button>
+            </div>
+          </div>
+          <div id="item-mall-details" class="progression-well item-mall-details">
+            <div id="item-mall-detail-empty" class="progression-empty">Select an item to see its details.</div>
+            <div id="item-mall-detail" class="item-mall-detail progression-hidden">
+              <div id="item-mall-detail-info" class="progression-scroll">
+                <div class="item-mall-detail-head">
+                  <div id="item-mall-detail-icon" class="progression-slot item-mall-icon">
+                    <div id="item-mall-detail-art" class="progression-art"/><div class="item-mall-placeholder">?</div>
+                  </div>
+                  <div class="item-mall-detail-labels">
+                    <div id="item-mall-detail-name"/>
+                    <div id="item-mall-detail-path" class="item-mall-muted"/>
+                  </div>
+                </div>
+                <div id="item-mall-description"/>
+              </div>
+              <div id="item-mall-detail-price"/>
+              <div class="item-mall-flow item-mall-actions">
+                <button id="item-mall-buy" class="progression-button progression-learn"><span>Buy…</span></button>
+                <button id="item-mall-collect" class="progression-button progression-learn progression-hidden"><span>Collect</span></button>
+                <button id="item-mall-try-on" class="progression-button"><span>Try on</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

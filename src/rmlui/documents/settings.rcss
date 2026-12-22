@@ -1,0 +1,136 @@
+/* Modern Options, following settings.html and mobile-panels.less. */
+#options-root {
+  width: 100%; height: 100%; margin: 0; padding: 0;
+  pointer-events: none; z-index: 3;
+  font-family: Tahoma; font-size: 15px; line-height: 20px; color: #f5edda;
+}
+#options-backdrop {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background-color: #03141c66; pointer-events: auto;
+}
+#options-window {
+  position: absolute; box-sizing: border-box; display: flex; flex-direction: column;
+  padding: 6px; border: 1px #dfce9b94; border-radius: 8px;
+  background-color: #072a2ff7; decorator: vertical-gradient(#2f726e75 #07202933);
+  pointer-events: auto;
+}
+#options-titlebar {
+  flex: 0 0 auto; padding: 10px 51px 9px 13px;
+  margin: -6px -6px 6px;
+  border-bottom: 1px #dfce9b59; decorator: horizontal-gradient(#599a8a29 transparent);
+  font-family: Georgia; font-size: 19px; line-height: 24px; cursor: move;
+}
+#options-tabs { display: flex; flex: 0 0 auto; margin: 0 4px 7px; }
+.options-button, .options-check {
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  color: #f5edda; border: 1px #dfce9b61; border-radius: 5px;
+  decorator: vertical-gradient(#266968f0 #0d3d43f5); cursor: pointer;
+}
+.options-button > span, .options-check span { pointer-events: none; }
+#options-tabs > button { flex: 1 1 0px; min-width: 0; min-height: 42px; margin: 0 2px; }
+.options-button:hover, .options-button:focus, .options-button.active {
+  color: #fff6df; border-color: #dfce9b; decorator: vertical-gradient(#337f78f7 #124d50f7);
+}
+.options-button.active { border-bottom-width: 3px; }
+#options-close {
+  position: absolute; top: 3px; right: 4px; z-index: 2;
+  width: 38px; height: 36px; border-color: transparent; decorator: none;
+  color: #dfce9b; font-size: 22px; line-height: 22px;
+}
+#options-close:hover, #options-close:focus { border-color: #dfce9b94; background-color: #4b867b47; }
+#options-content { flex: 1 1 0px; min-height: 0; display: flex; flex-direction: column; }
+#options-scroll {
+  flex: 1 1 0px; min-height: 0; margin: 0 4px 2px; padding: 7px;
+  border: 1px #dfce9b47; background-color: #052327a6;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+}
+scrollbarvertical { width: 9px; background-color: #041e2480; }
+scrollbarvertical sliderbar { background-color: #dfce9b8c; }
+scrollbarvertical sliderarrowinc, scrollbarvertical sliderarrowdec { display: none; }
+.options-check, .options-row {
+  margin-bottom: 6px; border: 1px #dfce9b37; border-radius: 5px;
+  background-color: #22585552;
+}
+.options-check {
+  width: 100%; min-height: 41px; padding: 7px 10px; text-align: left;
+  justify-content: flex-start; decorator: none;
+}
+.options-check.checked, .options-check:hover, .options-check:focus { border-color: #dfce9b72; }
+.options-check:hover { background-color: #2f6f676b; }
+.options-check.disabled { opacity: .5; cursor: default; }
+.options-check-box {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  box-sizing: border-box; width: 22px; height: 22px;
+  margin-right: 10px; border: 1px #dfce9b75; border-radius: 4px;
+  background-color: #0c3036;
+}
+.options-tick {
+  display: none; box-sizing: border-box; width: 7px; height: 13px;
+  border-right: 2px #e8d49d; border-bottom: 2px #e8d49d;
+  transform: translateY(-1px) rotate(45deg);
+}
+.options-check.checked .options-tick { display: block; }
+.options-check-label { flex: 1 1 0px; min-width: 0; }
+.options-hint { margin: 1px 9px 8px; color: #bbd0c8; font-size: 13px; line-height: 17px; }
+.options-row {
+  display: flex; align-items: center; min-height: 28px;
+  padding: 5px 10px; box-sizing: border-box;
+}
+.options-label { width: 42%; min-width: 0; margin-right: 8px; }
+.options-detail { flex: 1 1 0px; min-width: 0; color: #bbd0c8; text-align: right; }
+.options-action { margin-top: 5px; min-height: 38px; padding: 0 12px; }
+.options-select-wrap { flex: 1 1 0px; min-width: 0; position: relative; }
+.options-select-chevron {
+  position: absolute; top: 0; right: 0; width: 23px; line-height: 32px;
+  color: #f5edda; text-align: center; pointer-events: none;
+}
+select {
+  box-sizing: border-box; width: 100%; height: 32px; color: #f5edda;
+  background-color: #142f35; border: 1px #dfce9b61; border-radius: 4px; cursor: pointer;
+}
+select:disabled { opacity: .55; cursor: default; }
+select selectvalue { margin-right: 24px; padding: 0 8px; line-height: 30px; white-space: nowrap; }
+select selectarrow {
+  width: 23px; height: 30px; border-left: 1px #dfce9b47;
+  decorator: vertical-gradient(#337f78 #124d50);
+}
+select selectarrow:checked, select:hover selectarrow { decorator: vertical-gradient(#52988c #266968); }
+select selectbox { width: 100%; max-height: 200px; border: 1px #dfce9b94; background-color: #0c3036; }
+select selectbox option { min-height: 24px; padding: 3px 8px; cursor: pointer; }
+select selectbox option:checked { background-color: #225855; }
+select selectbox option:hover { background-color: #337f78; }
+.options-volume { min-height: 39px; }
+.options-percent { width: 38px; margin-left: 8px; color: #bbd0c8; text-align: right; }
+input.range { flex: 1 1 0px; min-width: 0; height: 24px; }
+input.range slidertrack { margin-top: 7px; height: 8px; border: 1px #dfce9b47; border-radius: 4px; background-color: #11272a; cursor: pointer; }
+input.range sliderprogress { margin-top: 7px; height: 8px; background-color: #367d70; }
+input.range sliderbar { margin-top: 2px; width: 16px; height: 16px; border: 1px #dfce9b; border-radius: 9px; background-color: #4d8c80; cursor: pointer; }
+input.range sliderbar:hover { background-color: #7aa79a; }
+input.range sliderarrowdec, input.range sliderarrowinc { display: none; }
+
+#options-root.rose-classic { color: white; }
+.rose-classic #options-window { background-color: #323232fa; border-color: black; border-radius: 5px; decorator: none; }
+.rose-classic #options-titlebar { border-bottom-color: #aaa; font-family: Tahoma; font-size: 15px; font-weight: bold; decorator: none; }
+.rose-classic #options-scroll, .rose-classic .options-row, .rose-classic .options-check { background-color: #282828b3; border-color: #777; color: white; }
+.rose-classic .options-button { color: white; border-color: #252525; decorator: vertical-gradient(#8c5845 #692814); }
+.rose-classic .options-button:hover, .rose-classic .options-button:focus, .rose-classic .options-button.active { border-color: #d27869; decorator: vertical-gradient(#915045 #87280a); }
+.rose-classic .options-check.checked, .rose-classic .options-check:hover, .rose-classic .options-check:focus { border-color: #ccc; }
+.rose-classic .options-check-box, .rose-classic select, .rose-classic select selectbox { color: white; border-color: #777; background-color: #2b2b2b; }
+.rose-classic .options-tick { border-color: white; }
+.rose-classic select selectarrow { border-color: #777; decorator: vertical-gradient(#787878 #3c3c3c); }
+.rose-classic select option:hover, .rose-classic select option:checked { background-color: #692814; }
+.rose-classic .options-hint, .rose-classic .options-percent, .rose-classic .options-detail { color: #ccc; }
+.rose-classic input.range sliderbar, .rose-classic input.range sliderprogress { background-color: #8c5845; }
+.rose-classic scrollbarvertical { background-color: #14141480; }
+.rose-classic scrollbarvertical sliderbar { background-color: #aaa9; }
+
+@media (max-width: 490px) {
+  #options-root { font-size: 13px; line-height: 17px; }
+  #options-tabs > button { min-height: 33px; }
+  .options-check { min-height: 36px; }
+  .options-label { width: 40%; }
+}
+@media (max-height: 480px) {
+  #options-titlebar { padding-top: 5px; padding-bottom: 5px; }
+  #options-tabs > button { min-height: 32px; }
+}

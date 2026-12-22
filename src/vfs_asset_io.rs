@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use rose_file_readers::{VfsFile, VirtualFilesystem};
+use rose_file_readers::{VfsError, VfsFile, VirtualFilesystem};
 
 pub struct VfsAssetIo {
     vfs: Arc<VirtualFilesystem>,
@@ -29,13 +29,24 @@ impl AssetIo for VfsAssetIo {
             if path.ends_with(".zone_loader") {
                 let zone_id = path.trim_end_matches(".zone_loader").parse::<u8>().unwrap();
                 Ok(vec![zone_id])
-            } else if let Ok(file) = self.vfs.open_file(path) {
-                match file {
-                    VfsFile::Buffer(buffer) => Ok(buffer),
-                    VfsFile::View(view) => Ok(view.into()),
-                }
             } else {
-                Err(AssetIoError::NotFound(path.into()))
+                match self.vfs.open_file(path) {
+                    Ok(VfsFile::Buffer(buffer)) => Ok(buffer),
+                    Ok(VfsFile::View(view)) => Ok(view.into()),
+                    Err(error)
+                        if matches!(
+                            error.downcast_ref::<VfsError>(),
+                            Some(VfsError::FileNotFound(_))
+                        ) =>
+                    {
+                        Err(AssetIoError::NotFound(path.into()))
+                    }
+                    Err(error) => Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        format!("could not load {path}: {error:#}"),
+                    )
+                    .into()),
+                }
             }
         })
     }

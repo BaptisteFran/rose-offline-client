@@ -7,16 +7,25 @@ mod damage_digit_material;
 mod damage_digit_pipeline;
 mod damage_digit_render_data;
 mod effect_mesh_material;
+pub(crate) mod graphics_options;
 mod object_material;
 mod particle_material;
 mod particle_pipeline;
 mod particle_render_data;
+mod shader_assets;
 mod sky_material;
 mod terrain_material;
 mod trail_effect;
 mod water_material;
 mod world_ui;
 mod zone_lighting;
+
+#[cfg(feature = "packed-assets")]
+pub(crate) use shader_assets::load_packed_shaders;
+
+#[cfg(feature = "packed-assets")]
+#[derive(bevy::prelude::Resource)]
+pub(crate) struct PackedShaders(std::collections::HashMap<&'static str, String>);
 
 pub const MESH_ATTRIBUTE_UV_1: MeshVertexAttribute =
     MeshVertexAttribute::new("Vertex_Uv2", 280035324, VertexFormat::Float32x2);
@@ -31,6 +40,9 @@ pub use damage_digit_material::DamageDigitMaterial;
 pub use damage_digit_render_data::DamageDigitRenderData;
 pub use effect_mesh_material::{
     EffectMeshAnimationFlags, EffectMeshAnimationRenderState, EffectMeshMaterial,
+};
+pub use graphics_options::{
+    BloomLevel, CellShadeLevel, GraphicsOptions, RenderScaleLevel, ViewDistanceLevel,
 };
 pub use object_material::{
     ObjectMaterial, ObjectMaterialBlend, ObjectMaterialClipFace, ObjectMaterialGlow,

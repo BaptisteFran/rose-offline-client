@@ -9,7 +9,7 @@ use rose_file_readers::VfsPath;
 
 use crate::{
     components::DummyBoneOffset,
-    effect_loader::spawn_effect,
+    effect_loader::{spawn_effect, spawn_status_aura},
     events::{SpawnEffect, SpawnEffectData, SpawnEffectEvent},
     render::{EffectMeshMaterial, ParticleMaterial},
     resources::GameData,
@@ -42,6 +42,28 @@ pub fn spawn_effect_system(
 ) {
     for event in events.iter() {
         match event {
+            SpawnEffectEvent::StatusAura {
+                root,
+                file_id,
+                trailing,
+            } => {
+                if commands.get_entity(*root).is_none() {
+                    continue;
+                }
+                if let Some(effect_file_path) = game_data.effect_database.get_effect_file(*file_id)
+                {
+                    spawn_status_aura(
+                        &vfs_resource.vfs,
+                        &mut commands,
+                        &asset_server,
+                        &mut particle_materials,
+                        &mut effect_mesh_materials,
+                        effect_file_path.into(),
+                        *root,
+                        *trailing,
+                    );
+                }
+            }
             SpawnEffectEvent::InEntity(effect_entity, spawn_effect_data) => {
                 if let Some(effect_file_path) = get_effect_file_path(spawn_effect_data, &game_data)
                 {

@@ -1,7 +1,5 @@
 use async_trait::async_trait;
 use num_traits::FromPrimitive;
-use std::net::SocketAddr;
-use tokio::net::TcpStream;
 
 use rose_game_common::{
     components::CharacterDeleteTime,
@@ -27,7 +25,7 @@ use rose_network_irose::{
 use crate::protocol::{ProtocolClient, ProtocolClientError};
 
 pub struct WorldClient {
-    server_address: SocketAddr,
+    server_address: crate::protocol::ServerEndpoint,
     client_message_rx: tokio::sync::mpsc::UnboundedReceiver<ClientMessage>,
     server_message_tx: crossbeam_channel::Sender<ServerMessage>,
     packet_codec: Box<dyn PacketCodec + Send + Sync>,
@@ -35,7 +33,7 @@ pub struct WorldClient {
 
 impl WorldClient {
     pub fn new(
-        server_address: SocketAddr,
+        server_address: crate::protocol::ServerEndpoint,
         packet_codec_seed: u32,
         client_message_rx: tokio::sync::mpsc::UnboundedReceiver<ClientMessage>,
         server_message_tx: crossbeam_channel::Sender<ServerMessage>,
@@ -142,7 +140,7 @@ impl WorldClient {
                 ref password,
             } => {
                 connection
-                    .write_packet(Packet::from(&PacketClientConnectRequest {
+                    .write_sensitive_packet(Packet::from(&PacketClientConnectRequest {
                         login_token,
                         password_md5: &password.to_md5(),
                     }))
@@ -215,4 +213,4 @@ impl WorldClient {
     }
 }
 
-implement_protocol_client! { WorldClient }
+implement_protocol_client! { WorldClient, ServerPackets::Ping => rose_network_irose::world_client_packets::ClientPackets::Pong }

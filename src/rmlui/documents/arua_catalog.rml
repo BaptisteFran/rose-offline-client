@@ -1,0 +1,31 @@
+<rml>
+<head>
+  <title>RoseBrowser Fairy Tutorials</title>
+  <link type="text/rcss" href="arua_catalog.rcss" />
+</head>
+<body id="arua-catalog-root" class="progression-root">
+  <div id="arua-catalog-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="arua-catalog-titlebar" class="progression-titlebar"><span>Fairy Tutorials</span></div>
+    <button id="arua-catalog-close" class="progression-button progression-close" aria-label="Close Fairy Tutorials">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div class="arua-catalog-intro progression-scroll">
+      <span class="arua-mark" aria-hidden="true"/>
+      <div>
+        <div>Learn a feature with Arua’s Fairy. Pause or skip a step at any time.</div>
+        <div class="arua-note">These are the RoseBrowser lessons. See Help → Controls for desktop shortcuts.</div>
+      </div>
+    </div>
+    <div class="arua-catalog-controls">
+      <div id="arua-catalog-search"/>
+      <button id="arua-catalog-suggestions" class="progression-button">
+        <span id="arua-catalog-suggestions-mark"/><span>Suggest tutorials while I play</span>
+      </button>
+    </div>
+    <div id="arua-catalog-storage" class="arua-note arua-hidden">Progress can only be kept for this session.</div>
+    <div id="arua-catalog-list" class="progression-well progression-scroll"/>
+  </div>
+</body>
+</rml>

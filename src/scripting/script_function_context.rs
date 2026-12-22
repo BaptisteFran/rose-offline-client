@@ -1,6 +1,6 @@
 use bevy::{
     ecs::{query::WorldQuery, system::SystemParam},
-    prelude::{EventWriter, Query, With},
+    prelude::{Entity, EventWriter, Local, Query, With},
 };
 
 use rose_game_common::components::{
@@ -12,6 +12,7 @@ use rose_game_common::components::{
 use crate::{
     components::{ClanMembership, ClientEntity, PlayerCharacter},
     events::{BankEvent, ChatboxEvent, ClanDialogEvent, NpcStoreEvent, SystemFuncEvent},
+    rosebrowser_features::{ArtisanRequest, RefineRequest},
 };
 
 #[derive(WorldQuery)]
@@ -46,5 +47,8 @@ pub struct ScriptFunctionContext<'w, 's> {
     pub chatbox_events: EventWriter<'w, ChatboxEvent>,
     pub clan_dialog_events: EventWriter<'w, ClanDialogEvent>,
     pub npc_store_events: EventWriter<'w, NpcStoreEvent>,
+    pub refine_requests: EventWriter<'w, RefineRequest>,
+    pub(crate) artisan_requests: EventWriter<'w, ArtisanRequest>,
     pub script_system_events: EventWriter<'w, SystemFuncEvent>,
+    pub conversation_owner: Local<'s, Option<Entity>>,
 }

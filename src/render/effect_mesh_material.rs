@@ -1,5 +1,5 @@
 use bevy::{
-    asset::{load_internal_asset, Handle},
+    asset::Handle,
     ecs::{
         query::{QueryItem, ROQueryItem},
         system::{
@@ -32,7 +32,10 @@ use bevy::{
     },
 };
 
-use crate::render::zone_lighting::{SetZoneLightingBindGroup, ZoneLightingUniformMeta};
+use crate::render::{
+    shader_assets::register_shader,
+    zone_lighting::{SetZoneLightingBindGroup, ZoneLightingUniformMeta},
+};
 
 pub const EFFECT_MESH_MATERIAL_SHADER_HANDLE: HandleUntyped =
     HandleUntyped::weak_from_u64(Shader::TYPE_UUID, 0x90d5233c3001d33e);
@@ -44,12 +47,7 @@ pub struct EffectMeshMaterialPlugin {
 
 impl Plugin for EffectMeshMaterialPlugin {
     fn build(&self, app: &mut App) {
-        load_internal_asset!(
-            app,
-            EFFECT_MESH_MATERIAL_SHADER_HANDLE,
-            "shaders/effect_mesh_material.wgsl",
-            Shader::from_wgsl
-        );
+        register_shader!(app, EFFECT_MESH_MATERIAL_SHADER_HANDLE);
 
         app.add_plugins(
             ExtractComponentPlugin::<EffectMeshAnimationRenderState>::extract_visible(),

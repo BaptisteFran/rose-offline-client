@@ -1,0 +1,134 @@
+<rml>
+<head>
+  <title>Personal Store</title>
+  <link type="text/rcss" href="personal_store_setup.rcss" />
+</head>
+<body id="store-setup-root" class="progression-root">
+  <div id="store-setup-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="store-setup-titlebar" class="progression-titlebar"><span id="store-setup-title">Personal Store</span></div>
+    <button id="store-setup-close" class="progression-button progression-close" aria-label="Close store setup">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="store-setup-name-row" class="store-setup-field-row">
+      <div class="store-setup-field-label">Title:</div>
+      <div id="store-setup-name" class="store-setup-field"><span id="store-setup-name-value" class="store-setup-value"/></div>
+    </div>
+    <div class="progression-tabs">
+      <button id="store-setup-sell" class="progression-button progression-tab active"><span>Sell</span></button>
+      <button id="store-setup-buy" class="progression-button progression-tab"><span>Buy</span></button>
+    </div>
+    <div class="progression-well">
+      <div class="store-setup-heading">
+        <div id="store-setup-hint">Drag items from your inventory to sell them.</div>
+        <button id="store-setup-inventory" class="progression-button progression-hidden"><span>Open inventory</span></button>
+      </div>
+      <div id="store-setup-scroll" class="progression-scroll">
+        <div id="store-setup-grid">
+          <div id="store-setup-slot-1" class="progression-slot"><div id="store-setup-art-1" class="progression-art"/><div id="store-setup-price-1" class="store-setup-price"/></div>
+          <div id="store-setup-slot-2" class="progression-slot"><div id="store-setup-art-2" class="progression-art"/><div id="store-setup-price-2" class="store-setup-price"/></div>
+          <div id="store-setup-slot-3" class="progression-slot"><div id="store-setup-art-3" class="progression-art"/><div id="store-setup-price-3" class="store-setup-price"/></div>
+          <div id="store-setup-slot-4" class="progression-slot"><div id="store-setup-art-4" class="progression-art"/><div id="store-setup-price-4" class="store-setup-price"/></div>
+          <div id="store-setup-slot-5" class="progression-slot"><div id="store-setup-art-5" class="progression-art"/><div id="store-setup-price-5" class="store-setup-price"/></div>
+          <div id="store-setup-slot-6" class="progression-slot"><div id="store-setup-art-6" class="progression-art"/><div id="store-setup-price-6" class="store-setup-price"/></div>
+          <div id="store-setup-slot-7" class="progression-slot"><div id="store-setup-art-7" class="progression-art"/><div id="store-setup-price-7" class="store-setup-price"/></div>
+          <div id="store-setup-slot-8" class="progression-slot"><div id="store-setup-art-8" class="progression-art"/><div id="store-setup-price-8" class="store-setup-price"/></div>
+          <div id="store-setup-slot-9" class="progression-slot"><div id="store-setup-art-9" class="progression-art"/><div id="store-setup-price-9" class="store-setup-price"/></div>
+          <div id="store-setup-slot-10" class="progression-slot"><div id="store-setup-art-10" class="progression-art"/><div id="store-setup-price-10" class="store-setup-price"/></div>
+          <div id="store-setup-slot-11" class="progression-slot"><div id="store-setup-art-11" class="progression-art"/><div id="store-setup-price-11" class="store-setup-price"/></div>
+          <div id="store-setup-slot-12" class="progression-slot"><div id="store-setup-art-12" class="progression-art"/><div id="store-setup-price-12" class="store-setup-price"/></div>
+          <div id="store-setup-slot-13" class="progression-slot"><div id="store-setup-art-13" class="progression-art"/><div id="store-setup-price-13" class="store-setup-price"/></div>
+          <div id="store-setup-slot-14" class="progression-slot"><div id="store-setup-art-14" class="progression-art"/><div id="store-setup-price-14" class="store-setup-price"/></div>
+          <div id="store-setup-slot-15" class="progression-slot"><div id="store-setup-art-15" class="progression-art"/><div id="store-setup-price-15" class="store-setup-price"/></div>
+          <div id="store-setup-slot-16" class="progression-slot"><div id="store-setup-art-16" class="progression-art"/><div id="store-setup-price-16" class="store-setup-price"/></div>
+          <div id="store-setup-slot-17" class="progression-slot"><div id="store-setup-art-17" class="progression-art"/><div id="store-setup-price-17" class="store-setup-price"/></div>
+          <div id="store-setup-slot-18" class="progression-slot"><div id="store-setup-art-18" class="progression-art"/><div id="store-setup-price-18" class="store-setup-price"/></div>
+          <div id="store-setup-slot-19" class="progression-slot"><div id="store-setup-art-19" class="progression-art"/><div id="store-setup-price-19" class="store-setup-price"/></div>
+          <div id="store-setup-slot-20" class="progression-slot"><div id="store-setup-art-20" class="progression-art"/><div id="store-setup-price-20" class="store-setup-price"/></div>
+          <div id="store-setup-slot-21" class="progression-slot"><div id="store-setup-art-21" class="progression-art"/><div id="store-setup-price-21" class="store-setup-price"/></div>
+          <div id="store-setup-slot-22" class="progression-slot"><div id="store-setup-art-22" class="progression-art"/><div id="store-setup-price-22" class="store-setup-price"/></div>
+          <div id="store-setup-slot-23" class="progression-slot"><div id="store-setup-art-23" class="progression-art"/><div id="store-setup-price-23" class="store-setup-price"/></div>
+          <div id="store-setup-slot-24" class="progression-slot"><div id="store-setup-art-24" class="progression-art"/><div id="store-setup-price-24" class="store-setup-price"/></div>
+          <div id="store-setup-slot-25" class="progression-slot"><div id="store-setup-art-25" class="progression-art"/><div id="store-setup-price-25" class="store-setup-price"/></div>
+          <div id="store-setup-slot-26" class="progression-slot"><div id="store-setup-art-26" class="progression-art"/><div id="store-setup-price-26" class="store-setup-price"/></div>
+          <div id="store-setup-slot-27" class="progression-slot"><div id="store-setup-art-27" class="progression-art"/><div id="store-setup-price-27" class="store-setup-price"/></div>
+          <div id="store-setup-slot-28" class="progression-slot"><div id="store-setup-art-28" class="progression-art"/><div id="store-setup-price-28" class="store-setup-price"/></div>
+          <div id="store-setup-slot-29" class="progression-slot"><div id="store-setup-art-29" class="progression-art"/><div id="store-setup-price-29" class="store-setup-price"/></div>
+          <div id="store-setup-slot-30" class="progression-slot"><div id="store-setup-art-30" class="progression-art"/><div id="store-setup-price-30" class="store-setup-price"/></div>
+        </div>
+      </div>
+    </div>
+    <button id="store-setup-buy-edit" class="progression-button progression-hidden"><span>Edit Selected (Price/Qty)</span></button>
+    <div id="store-setup-notice" class="progression-scroll progression-hidden"/>
+    <div class="store-setup-actions">
+      <button id="store-setup-reset" class="progression-button"><span>Reset</span></button>
+      <button id="store-setup-start" class="progression-button progression-learn"><span>Start</span></button>
+      <button id="store-setup-cancel" class="progression-button"><span>Cancel</span></button>
+      <button id="store-setup-offline" class="progression-button progression-hidden"><span>Offline Vending</span></button>
+      <button id="store-setup-stop" class="progression-button progression-hidden"><span>Stop</span></button>
+    </div>
+    <div id="store-setup-editor" class="store-setup-overlay progression-hidden">
+      <div class="progression-window store-setup-card">
+        <div class="progression-titlebar">Set Price</div>
+        <button id="store-setup-editor-close" class="progression-button progression-close" aria-label="Cancel price editor"><span>×</span></button>
+        <div id="store-setup-editor-scroll" class="progression-scroll store-setup-card-content">
+          <div class="store-setup-item-row">
+            <div class="progression-slot store-setup-item-preview"><div id="store-setup-editor-art" class="progression-art"/></div>
+            <div id="store-setup-editor-item"/>
+          </div>
+          <div class="store-setup-field-row">
+            <div class="store-setup-field-label">Price:</div>
+            <div id="store-setup-editor-price" class="store-setup-field"><span id="store-setup-editor-price-value" class="store-setup-value"/></div>
+          </div>
+          <div id="store-setup-editor-quantity-row" class="store-setup-field-row">
+            <div class="store-setup-field-label">Qty:</div>
+            <div id="store-setup-editor-quantity" class="store-setup-field"><span id="store-setup-editor-quantity-value" class="store-setup-value"/></div>
+          </div>
+          <div id="store-setup-editor-numpad">
+            <div class="store-setup-key-row">
+              <button id="store-setup-digit-7" class="progression-button"><span>7</span></button>
+              <button id="store-setup-digit-8" class="progression-button"><span>8</span></button>
+              <button id="store-setup-digit-9" class="progression-button"><span>9</span></button>
+            </div>
+            <div class="store-setup-key-row">
+              <button id="store-setup-digit-4" class="progression-button"><span>4</span></button>
+              <button id="store-setup-digit-5" class="progression-button"><span>5</span></button>
+              <button id="store-setup-digit-6" class="progression-button"><span>6</span></button>
+            </div>
+            <div class="store-setup-key-row">
+              <button id="store-setup-digit-1" class="progression-button"><span>1</span></button>
+              <button id="store-setup-digit-2" class="progression-button"><span>2</span></button>
+              <button id="store-setup-digit-3" class="progression-button"><span>3</span></button>
+            </div>
+            <div class="store-setup-key-row">
+              <button id="store-setup-digit-0" class="progression-button"><span>0</span></button>
+              <button id="store-setup-editor-del" class="progression-button"><span>DEL</span></button>
+              <button id="store-setup-editor-max" class="progression-button"><span>MAX</span></button>
+            </div>
+          </div>
+          <div id="store-setup-editor-note"/>
+          <div id="store-setup-editor-total"/>
+        </div>
+        <div class="store-setup-actions">
+          <button id="store-setup-editor-ok" class="progression-button progression-learn"><span>OK</span></button>
+          <button id="store-setup-editor-cancel" class="progression-button"><span>Cancel</span></button>
+        </div>
+      </div>
+    </div>
+    <div id="store-setup-confirmation" class="store-setup-overlay progression-hidden">
+      <div class="progression-window store-setup-card">
+        <div class="progression-titlebar">Confirm</div>
+        <div class="progression-scroll store-setup-card-content">
+          <div id="store-setup-confirmation-text"/>
+          <div id="store-setup-confirmation-total"/>
+        </div>
+        <div class="store-setup-actions">
+          <button id="store-setup-confirmation-ok" class="progression-button progression-learn"><span>Confirm</span></button>
+          <button id="store-setup-confirmation-cancel" class="progression-button"><span>Cancel</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

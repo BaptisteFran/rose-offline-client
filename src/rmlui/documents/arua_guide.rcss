@@ -1,0 +1,102 @@
+#arua-guide-root { z-index: 1.4; }
+.progression-root .arua-hidden { display: none; }
+
+.arua-mark {
+  display: block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  background-color: #ffd682;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+#arua-offer {
+  top: 42%;
+  right: 12px;
+  width: 284px;
+  max-width: 92%;
+  flex-direction: row;
+  gap: 4px;
+}
+#arua-offer-start {
+  flex: 1 1 0px;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 5px 8px;
+  text-align: left;
+  line-height: 16px;
+  white-space: normal;
+  word-break: break-word;
+}
+.arua-offer-copy { flex: 1 1 0px; min-width: 0; }
+.arua-offer-copy > span { display: block; pointer-events: none; }
+.arua-offer-name { color: #ffd682; font-weight: bold; }
+#arua-offer-title { font-size: 11px; line-height: 14px; }
+#arua-offer-dismiss {
+  position: relative;
+  top: auto;
+  right: auto;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+#arua-step-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  line-height: 19px;
+  word-break: break-word;
+}
+#arua-step-titlebar > span { min-width: 0; pointer-events: none; }
+#arua-step-number {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: #ffd682;
+  font-size: 11px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+/* The host caps the window; only the step contents shrink and scroll. */
+#arua-step-scroll {
+  flex: 0 1 auto;
+  padding: 0 6px 5px;
+  line-height: 18px;
+  word-break: break-word;
+}
+#arua-step-title { font-size: 14px; font-weight: bold; }
+#arua-step-text { margin-top: 4px; }
+#arua-step-status, #arua-step-hint { margin-top: 5px; font-size: 11px; line-height: 15px; }
+#arua-step-status { color: #ffd682; }
+#arua-step-status.arua-checked { color: #b6dfaf; }
+#arua-step-hint { color: #bbd0c8; }
+.rose-classic #arua-step-hint { color: #bebebe; }
+
+.arua-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.arua-step-actions .progression-button {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 8px;
+  line-height: 16px;
+  white-space: normal;
+}
+.arua-step-actions .progression-button > span { min-width: 0; }
+
+@media (max-width: 300px) {
+  #arua-offer { right: 4%; }
+}
+@media (max-height: 240px) {
+  #arua-offer { top: 28%; }
+  #arua-step-titlebar { height: 36px; margin-bottom: 4px; line-height: 17px; }
+}

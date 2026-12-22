@@ -2,15 +2,17 @@ use std::num::NonZeroU16;
 
 use crate::{
     components::{
-        ClientEntity, ClientEntityName, ModelHeight, NameTag, NameTagEntity,
-        NameTagHealthbarBackground, NameTagHealthbarForeground, NameTagName, NameTagTargetMark,
-        NameTagType, PartyInfo, PlayerCharacter,
+        ClanMembership, ClientEntity, ClientEntityName, ClientEntityType, ModelHeight, NameTag,
+        NameTagEntity, NameTagHealthbarBackground, NameTagHealthbarForeground, NameTagName,
+        NameTagTargetMark, NameTagType, PartyInfo, PlayerCharacter, StaffBadge,
     },
     events::{LoadZoneEvent, PartyEvent},
     render::WorldUiRect,
     resources::{
-        GameData, NameTagCache, NameTagData, NameTagPendingData, UiResources, UiSpriteSheetType,
+        ClanMarkImages, GameData, NameTagCache, NameTagData, NameTagPendingData, UiResources,
+        UiSprite, UiSpriteSheetType,
     },
+    rosebrowser_features::achievement_titles::{EquippedTitleIds, TitleCatalog},
     systems::name_tag_visibility_system::{
         can_show_full_name_tag, can_show_name_tag, HealthBarQueryItem,
     },
@@ -18,28 +20,44 @@ use crate::{
 };
 use arrayvec::ArrayVec;
 use bevy::{
-    ecs::query::WorldQuery,
+    ecs::{query::WorldQuery, system::SystemParam},
     prelude::{
-        Assets, BuildChildren, Bundle, Changed, Color, Commands, ComputedVisibility,
-        DespawnRecursiveExt, Entity, EventReader, GlobalTransform, Image, Query, Res, ResMut,
-        Transform, Vec2, Vec3, Visibility, With, Without,
+        Assets, BuildChildren, Bundle, Changed, Color, Commands, Component, ComputedVisibility,
+        DespawnRecursiveExt, Entity, EventReader, GlobalTransform, Handle, Image, Local, Or, Query,
+        RemovedComponents, Res, ResMut, Transform, Vec2, Vec3, Visibility, With, Without,
     },
     render::{
         render_resource::{Extent3d, TextureDimension, TextureFormat},
         texture::ImageSampler,
         view::NoFrustumCulling,
     },
-    utils::default,
+    utils::{default, HashSet},
     window::PrimaryWindow,
 };
 use bevy_egui::{egui, EguiContexts};
-use rose_game_common::components::{Level, Npc, Team};
+use rose_game_common::components::{ClanMark, Level, Npc, Team};
 
 const ORDER_HEALTH_BACKGROUND: u8 = 0;
 const ORDER_HEALTH_FOREGROUND: u8 = 1;
 const ORDER_NAME: u8 = 2;
 const ORDER_TARGET_MARK: u8 = 2;
-pub const MAX_NAME_ROWS: usize = 2;
+const MONSTER_HP_FILL_SIZE: [u32; 2] = [88, 8];
+const MONSTER_HP_BORDER: u32 = 1;
+const MONSTER_HP_TRACK_SIZE: [u32; 2] = [
+    MONSTER_HP_FILL_SIZE[0] + 2 * MONSTER_HP_BORDER,
+    MONSTER_HP_FILL_SIZE[1] + 2 * MONSTER_HP_BORDER,
+];
+const MONSTER_HP_NAME_GAP: f32 = 2.0;
+const MONSTER_HP_RADIUS: f32 = 4.0;
+const CLAN_MARK_SIZE: f32 = 20.0;
+const CLAN_MARK_GAP: f32 = 5.0;
+const CLAN_LINE_GAP: f32 = 4.0;
+const TITLE_LINE_HEIGHT: f32 = 22.0;
+const TITLE_FONT_SCALE: f32 = 11.0 / 14.0;
+const MAX_TITLE_ROWS: usize = 2;
+pub const MAX_NAME_ROWS: usize = 2 + MAX_TITLE_ROWS;
+
+type TitleLines<'a> = [Option<(&'a str, [u8; 3])>; MAX_TITLE_ROWS];
 
 #[derive(WorldQuery)]
 pub struct PlayerQuery<'w> {
@@ -58,7 +76,56 @@ pub struct NameTagObjectQuery<'w> {
     npc: Option<&'w Npc>,
     level: Option<&'w Level>,
     team: Option<&'w Team>,
+    clan_membership: Option<&'w ClanMembership>,
+    staff_badge: Option<&'w StaffBadge>,
+    equipped_title_ids: Option<&'w EquippedTitleIds>,
 }
+
+#[derive(SystemParam)]
+pub struct NameTagAppearance<'w, 's> {
+    changed: Query<
+        'w,
+        's,
+        Entity,
+        Or<(
+            Changed<ClientEntityName>,
+            Changed<ClanMembership>,
+            Changed<StaffBadge>,
+            Changed<EquippedTitleIds>,
+        )>,
+    >,
+    removed_clans: RemovedComponents<'w, 's, ClanMembership>,
+    removed_staff_badges: RemovedComponents<'w, 's, StaffBadge>,
+    removed_titles: RemovedComponents<'w, 's, EquippedTitleIds>,
+    title_catalog: Option<Res<'w, TitleCatalog>>,
+}
+
+impl NameTagAppearance<'_, '_> {
+    fn invalidate_changed(
+        &mut self,
+        commands: &mut Commands,
+        cache: &mut NameTagCache,
+        name_tags: &Query<(Entity, &NameTagEntity)>,
+    ) {
+        let changed_name_tags: HashSet<_> = self
+            .changed
+            .iter()
+            .chain(self.removed_clans.iter())
+            .chain(self.removed_staff_badges.iter())
+            .chain(self.removed_titles.iter())
+            .collect();
+        for entity in changed_name_tags {
+            if let Ok((_, name_tag_entity)) = name_tags.get(entity) {
+                commands.entity(entity).remove::<NameTagEntity>();
+                commands.entity(name_tag_entity.0).despawn_recursive();
+            }
+            cache.pending.remove(&entity);
+        }
+    }
+}
+
+#[derive(Component)]
+pub(crate) struct NameTagCustomClanMark(u32);
 
 #[derive(Bundle, Default)]
 struct NameTagBundle {
@@ -100,27 +167,71 @@ pub fn get_monster_name_tag_color(
     }
 }
 
+fn is_hostile_character(team: Option<&Team>, player: Option<&PlayerQueryItem>) -> bool {
+    team.is_some_and(|team| Some(team.id) != player.map(|player| player.team.id))
+}
+
+fn character_name_tag_layout(
+    name: &str,
+    clan_name: Option<&str>,
+    font_size: f32,
+    color: egui::Color32,
+    staff_badge: Option<StaffBadge>,
+    titles: TitleLines<'_>,
+) -> egui::epaint::text::LayoutJob {
+    let format = egui::TextFormat::simple(egui::FontId::proportional(font_size), color);
+    let mut name_format = format.clone();
+    let name = if let Some(badge) = staff_badge {
+        let [r, g, b] = badge.rgb();
+        name_format.color = egui::Color32::from_rgb(r, g, b);
+        format!("{}{name}", badge.prefix())
+    } else {
+        name.to_owned()
+    };
+    let mut layout = egui::epaint::text::LayoutJob::single_section(name, name_format);
+    let title_rows = titles.into_iter().flatten().map(|(name, [r, g, b])| {
+        let format = egui::TextFormat::simple(
+            egui::FontId::proportional(font_size * TITLE_FONT_SCALE),
+            egui::Color32::from_rgb(r, g, b),
+        );
+        (name, format)
+    });
+    for (name, format) in clan_name
+        .map(|name| (name, format))
+        .into_iter()
+        .chain(title_rows)
+    {
+        // Keep one section per row; the separator uses the preceding row's format.
+        layout.text.push('\n');
+        layout.sections.last_mut().unwrap().byte_range.end = layout.text.len();
+        layout.append(name, 0.0, format);
+    }
+    layout
+}
+
 fn create_pending_nametag(
-    egui_context: &mut EguiContexts,
+    egui_context: &egui::Context,
     object: &NameTagObjectQueryItem,
     player: Option<&PlayerQueryItem>,
     name_tag_type: NameTagType,
+    clan_name: Option<&str>,
+    staff_badge: Option<StaffBadge>,
+    titles: TitleLines<'_>,
     config: &Config,
 ) -> NameTagPendingData {
     let name_tag_settings = &config.interface.name_tag_settings;
     let layout_job = match name_tag_type {
-        NameTagType::Character => egui::epaint::text::LayoutJob::single_section(
-            object.name.name.clone(),
-            egui::TextFormat::simple(
-                egui::FontId::proportional(name_tag_settings.font_size[name_tag_type]),
-                if object.team.map_or(false, |team| {
-                    Some(team.id) != player.map(|player| player.team.id)
-                }) {
-                    egui::Color32::RED
-                } else {
-                    egui::Color32::WHITE
-                },
-            ),
+        NameTagType::Character => character_name_tag_layout(
+            &object.name.name,
+            clan_name,
+            name_tag_settings.font_size[name_tag_type],
+            if is_hostile_character(object.team, player) {
+                egui::Color32::RED
+            } else {
+                egui::Color32::WHITE
+            },
+            staff_badge,
+            titles,
         ),
         NameTagType::Monster => egui::epaint::text::LayoutJob::single_section(
             object.name.name.clone(),
@@ -171,15 +282,20 @@ fn create_pending_nametag(
     let colors: ArrayVec<Color, MAX_NAME_ROWS> = layout_job
         .sections
         .iter()
-        .map(|x| x.format.color)
-        .map(|x| {
-            let [r, g, b, _] = x.to_array().map(|c| c as f32 / 255.0);
-            Color::rgb_linear(r, g, b)
+        .enumerate()
+        .map(|(row, section)| {
+            let [r, g, b, _] = section.format.color.to_array();
+            let title_row = matches!(name_tag_type, NameTagType::Character)
+                && row > usize::from(clan_name.is_some());
+            if title_row || (row == 0 && staff_badge.is_some()) {
+                // The web palette is sRGB; world UI converts the tint to linear on upload.
+                Color::rgb_u8(r, g, b)
+            } else {
+                Color::rgb_linear(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0)
+            }
         })
         .collect();
-    let galley = egui_context
-        .ctx_mut()
-        .fonts(|fonts| fonts.layout_job(layout_job));
+    let galley = egui_context.fonts(|fonts| fonts.layout_job(layout_job));
 
     NameTagPendingData {
         galley,
@@ -345,12 +461,15 @@ fn create_nametag_data(
     image.sampler_descriptor = ImageSampler::Descriptor(ImageSampler::nearest_descriptor());
     let image = images.add(image);
 
-    let mut rects: ArrayVec<WorldUiRect, 2> = ArrayVec::new();
+    let mut rects = ArrayVec::new();
     let mut row_offset_y = max_bounds.y - 8.0 * (pending_data.colors.len() - 1) as f32;
 
-    if matches!(pending_data.name_tag_type, NameTagType::Monster) {
-        // Give some space for monster health bar under name
-        row_offset_y += 15.0;
+    if matches!(pending_data.name_tag_type, NameTagType::Character) {
+        // The clan and title rows share the texture without moving the character name or HP bar.
+        row_offset_y = row_bounds[0].1.y;
+    } else if matches!(pending_data.name_tag_type, NameTagType::Monster) {
+        // Reserve room below the name without shifting it on selection.
+        row_offset_y += (MONSTER_HP_TRACK_SIZE[1] as f32 + MONSTER_HP_NAME_GAP) * pixels_per_point;
     }
 
     // Create WorldUiRect for the outlined text
@@ -381,17 +500,253 @@ fn create_nametag_data(
     })
 }
 
+fn position_title_rows(rows: &mut [WorldUiRect], mut top: f32, pixels_per_point: f32) -> f32 {
+    // Screen Y increases upward. Place the child first so it is nearest the name.
+    for row in rows.iter_mut().rev() {
+        let height = (TITLE_LINE_HEIGHT * pixels_per_point).max(row.screen_size.y);
+        row.screen_offset.y = top + (height - row.screen_size.y) / 2.0;
+        top += height;
+    }
+    top
+}
+
+fn clan_name_tag_color(level: u32) -> Color {
+    let [r, g, b] = match level {
+        1 => [137, 243, 255],
+        2 => [150, 255, 122],
+        3 => [255, 228, 122],
+        4 => [255, 166, 107],
+        5 => [255, 113, 107],
+        6 => [255, 136, 200],
+        7 => [224, 149, 255],
+        _ => [217, 217, 217],
+    };
+    Color::rgb_linear(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0)
+}
+
+fn clan_name_tag_rects(
+    mut name: WorldUiRect,
+    character_top: f32,
+    pixels_per_point: f32,
+    level: u32,
+) -> (WorldUiRect, WorldUiRect) {
+    let size = CLAN_MARK_SIZE * pixels_per_point;
+    let center_y =
+        character_top + CLAN_LINE_GAP * pixels_per_point + name.screen_size.y.max(size) / 2.0;
+    name.screen_offset.y = center_y - name.screen_size.y / 2.0;
+    name.color = clan_name_tag_color(level);
+    let mark = WorldUiRect {
+        image: default(),
+        screen_offset: Vec2::new(
+            name.screen_offset.x - size - CLAN_MARK_GAP * pixels_per_point,
+            center_y - size / 2.0,
+        ),
+        screen_size: Vec2::splat(size),
+        uv_min: Vec2::ZERO,
+        uv_max: Vec2::ONE,
+        color: Color::WHITE,
+        order: ORDER_NAME,
+    };
+    (name, mark)
+}
+
+fn spawn_clan_marks(
+    commands: &mut Commands,
+    parent: Entity,
+    clan: &ClanMembership,
+    rect: WorldUiRect,
+    ui_resources: &UiResources,
+) {
+    match clan.mark {
+        ClanMark::Premade {
+            background,
+            foreground,
+        } => {
+            for (layer, (sheet, id)) in [
+                (UiSpriteSheetType::ClanMarkBackground, background),
+                (UiSpriteSheetType::ClanMarkForeground, foreground),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let index = usize::from(id.get() - 1);
+                let (Some(sprite), Some(image)) = (
+                    ui_resources.get_sprite_by_index(sheet, index),
+                    ui_resources.get_sprite_image_by_index(sheet, index),
+                ) else {
+                    continue;
+                };
+                commands
+                    .spawn((
+                        WorldUiRect {
+                            image: image.clone_weak(),
+                            uv_min: Vec2::new(sprite.uv.min.x, sprite.uv.min.y),
+                            uv_max: Vec2::new(sprite.uv.max.x, sprite.uv.max.y),
+                            order: ORDER_NAME + layer as u8,
+                            ..rect.clone()
+                        },
+                        NameTagBundle::default(),
+                    ))
+                    .set_parent(parent);
+            }
+        }
+        ClanMark::Custom { .. } => {
+            commands
+                .spawn((
+                    NameTagCustomClanMark(clan.clan_unique_id.get()),
+                    rect,
+                    NameTagBundle {
+                        visibility: Visibility::Hidden,
+                        ..default()
+                    },
+                ))
+                .set_parent(parent);
+        }
+    }
+}
+
+pub(crate) fn update_custom_clan_marks_system(
+    mut cache: Local<ClanMarkImages>,
+    config: Res<Config>,
+    mut images: ResMut<Assets<Image>>,
+    mut query: Query<(&NameTagCustomClanMark, &mut WorldUiRect, &mut Visibility)>,
+) {
+    cache.update(&config.server, &mut images);
+    for (mark, mut rect, mut visibility) in query.iter_mut() {
+        if let Some(image) = cache.get_or_request(mark.0) {
+            if rect.image.id() != image.id() {
+                rect.image = image;
+            }
+            if *visibility != Visibility::Inherited {
+                *visibility = Visibility::Inherited;
+            }
+        } else if *visibility != Visibility::Hidden {
+            rect.image = default();
+            *visibility = Visibility::Hidden;
+        }
+    }
+}
+
+fn spawn_name_tag_row(
+    commands: &mut Commands,
+    parent: Entity,
+    rect: WorldUiRect,
+    staff_badge: Option<StaffBadge>,
+) {
+    let mut row = commands.spawn((rect, NameTagBundle::default()));
+    // Only rows with a dynamic team/level color should be picked up by the color updater.
+    if staff_badge.is_none() {
+        row.insert(NameTagName);
+    }
+    row.set_parent(parent);
+}
+
+fn rounded_healthbar_mask(size: [u32; 2], radius: f32) -> Image {
+    const SCALE: u32 = 2;
+    let [width, height] = size.map(|dimension| dimension * SCALE);
+    let half_size = Vec2::new(width as f32, height as f32) * 0.5;
+    let radius = radius * SCALE as f32;
+    let inner = half_size - Vec2::splat(radius);
+    let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let center = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
+            let distance = ((center - half_size).abs() - inner)
+                .max(Vec2::ZERO)
+                .length();
+            let coverage = (radius + 0.5 - distance).clamp(0.0, 1.0);
+            pixels.extend_from_slice(&[255, 255, 255, (255.0 * coverage).round() as u8]);
+        }
+    }
+    let mut image = Image::new(
+        Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        pixels,
+        TextureFormat::Rgba8Unorm,
+    );
+    image.sampler_descriptor = ImageSampler::Descriptor(ImageSampler::linear_descriptor());
+    image
+}
+
+fn monster_healthbars(
+    name: &WorldUiRect,
+    pixels_per_point: f32,
+    [track_image, fill_image]: &[Handle<Image>; 2],
+) -> (WorldUiRect, WorldUiRect) {
+    let screen_size = |[w, h]: [u32; 2]| Vec2::new(w as f32, h as f32) * pixels_per_point;
+    let size = screen_size(MONSTER_HP_TRACK_SIZE);
+    let border = Vec2::splat(MONSTER_HP_BORDER as f32 * pixels_per_point);
+    let background = WorldUiRect {
+        image: track_image.clone_weak(),
+        screen_offset: Vec2::new(
+            -size.x / 2.0,
+            name.screen_offset.y - MONSTER_HP_NAME_GAP * pixels_per_point - size.y,
+        ),
+        screen_size: size,
+        uv_min: Vec2::ZERO,
+        uv_max: Vec2::ONE,
+        color: Color::rgba_u8(17, 17, 17, 184),
+        order: ORDER_HEALTH_BACKGROUND,
+    };
+    let foreground = WorldUiRect {
+        image: fill_image.clone_weak(),
+        screen_offset: background.screen_offset + border,
+        screen_size: screen_size(MONSTER_HP_FILL_SIZE),
+        color: Color::rgb_u8(204, 34, 34),
+        order: ORDER_HEALTH_FOREGROUND,
+        ..background.clone()
+    };
+    (background, foreground)
+}
+
+fn character_healthbars(
+    name: &WorldUiRect,
+    pixels_per_point: f32,
+    ui_resources: &UiResources,
+) -> Option<(WorldUiRect, WorldUiRect)> {
+    let background = ui_resources.get_sprite(0, "UI00_GUAGE_BG_AVATAR")?;
+    let size = Vec2::new(background.width, background.height) * pixels_per_point;
+    // The character bar remains behind the name, unlike the monster bar.
+    let offset = name.screen_offset.y + (name.screen_size.y - size.y) / 2.0;
+    let rect = |sprite: UiSprite, image: &Handle<Image>, order| WorldUiRect {
+        screen_offset: Vec2::new(-size.x / 2.0, offset),
+        screen_size: size,
+        image: image.clone_weak(),
+        uv_min: Vec2::new(sprite.uv.min.x, sprite.uv.min.y),
+        uv_max: Vec2::new(sprite.uv.max.x, sprite.uv.max.y),
+        color: Color::WHITE,
+        order,
+    };
+    Some((
+        rect(
+            background,
+            ui_resources.get_sprite_image(0, "UI00_GUAGE_BG_AVATAR")?,
+            ORDER_HEALTH_BACKGROUND,
+        ),
+        rect(
+            ui_resources.get_sprite(0, "UI00_GUAGE_RED_AVATAR")?,
+            ui_resources.get_sprite_image(0, "UI00_GUAGE_RED_AVATAR")?,
+            ORDER_HEALTH_FOREGROUND,
+        ),
+    ))
+}
+
 pub fn name_tag_system(
     mut commands: Commands,
     mut name_tag_cache: ResMut<NameTagCache>,
     query_add: Query<NameTagObjectQuery, Without<NameTagEntity>>,
-    query_changed: Query<(Entity, Option<&NameTagEntity>), Changed<ClientEntityName>>,
+    mut appearance: NameTagAppearance,
     query_player: Query<PlayerQuery, With<PlayerCharacter>>,
     query_nametags: Query<(Entity, &NameTagEntity)>,
     query_window: Query<Entity, With<PrimaryWindow>>,
     egui_managed_textures: Res<bevy_egui::EguiManagedTextures>,
     mut egui_context: EguiContexts,
     mut images: ResMut<Assets<Image>>,
+    mut monster_bar_masks: Local<Option<[Handle<Image>; 2]>>,
     game_data: Res<GameData>,
     ui_resources: Res<UiResources>,
     mut load_zone_events: EventReader<LoadZoneEvent>,
@@ -435,16 +790,7 @@ pub fn name_tag_system(
         name_tag_cache.dispose = true;
     }
 
-    for (entity, name_tag_entity) in query_changed.iter() {
-        // Despawn previous name tag
-        if let Some(name_tag_entity) = name_tag_entity {
-            commands.entity(entity).remove::<NameTagEntity>();
-            commands.entity(name_tag_entity.0).despawn_recursive();
-        }
-
-        // Clear any pending name tag for this entity
-        name_tag_cache.pending.remove(&entity);
-    }
+    appearance.invalidate_changed(&mut commands, &mut name_tag_cache, &query_nametags);
 
     for object in query_add.iter() {
         let name_tag_type = if let Some(npc) = object.npc {
@@ -464,10 +810,39 @@ pub fn name_tag_system(
             NameTagType::Character
         };
 
-        let name_tag_data = if let Some(name_tag_data) = name_tag_cache.cache.get(&object.name.name)
-        {
+        let clan = object.clan_membership.and_then(|clan| {
+            let name = clan.name.lines().next()?.trim();
+            (matches!(name_tag_type, NameTagType::Character) && !name.is_empty())
+                .then_some((clan, name))
+        });
+        let clan_name = clan.map(|(_, name)| name);
+        let staff_badge = object
+            .staff_badge
+            .copied()
+            .filter(|_| matches!(name_tag_type, NameTagType::Character));
+        let title_ids = object
+            .equipped_title_ids
+            .copied()
+            .filter(|_| {
+                matches!(name_tag_type, NameTagType::Character)
+                    && matches!(
+                        object.client_entity.entity_type,
+                        ClientEntityType::Character
+                    )
+                    && appearance.title_catalog.is_some()
+            })
+            .unwrap_or_default();
+        let cache_key = NameTagCache::key(
+            name_tag_type,
+            &object.name.name,
+            clan_name,
+            staff_badge,
+            title_ids,
+        );
+        let pending = name_tag_cache.take_pending(object.entity, &cache_key);
+        let name_tag_data = if let Some(name_tag_data) = name_tag_cache.cache.get(&cache_key) {
             name_tag_data
-        } else if let Some(pending_name_tag_data) = name_tag_cache.pending.remove(&object.entity) {
+        } else if let Some(pending_name_tag_data) = pending {
             if let Some(name_tag_data) = create_nametag_data(
                 window_entity,
                 &mut egui_context,
@@ -477,25 +852,38 @@ pub fn name_tag_system(
             ) {
                 name_tag_cache
                     .cache
-                    .insert(object.name.name.clone(), name_tag_data);
-                name_tag_cache.cache.get(&object.name.name).unwrap()
+                    .entry(cache_key)
+                    .or_insert(name_tag_data)
             } else {
                 // Try again next frame
                 continue;
             }
         } else {
-            // Create egui text and wait until next frame to read the font texture to ensure
-            // that the texture has been updated and contains the characters we want to use
-            name_tag_cache.pending.insert(
-                object.entity,
-                create_pending_nametag(
-                    &mut egui_context,
-                    &object,
-                    player.as_ref(),
-                    name_tag_type,
-                    &config,
-                ),
+            let titles = appearance
+                .title_catalog
+                .as_deref()
+                .filter(|_| title_ids != EquippedTitleIds::default())
+                .map_or([None; MAX_TITLE_ROWS], |catalog| {
+                    catalog.equipped(title_ids).map(|title| {
+                        let title = title?;
+                        let name = title.name.lines().next()?.trim();
+                        (!name.is_empty()).then_some((name, title.color))
+                    })
+                });
+            // Wait a frame after laying out text so egui can upload any new glyphs.
+            let pending = create_pending_nametag(
+                egui_context.ctx_mut(),
+                &object,
+                player.as_ref(),
+                name_tag_type,
+                clan_name,
+                staff_badge,
+                titles,
+                &config,
             );
+            name_tag_cache
+                .pending
+                .insert(object.entity, (cache_key, pending));
             continue;
         };
 
@@ -544,99 +932,44 @@ pub fn name_tag_system(
                 .zip(ui_resources.get_sprite_image(0, "UI00_TARGETMARK"))
         });
 
-        let mut healthbar_fg_rect = None;
-        let mut healthbar_bg_rect = None;
-
-        let (health_foreground, health_background) = match name_tag_type {
-            NameTagType::Character => (
-                ui_resources
-                    .get_sprite(0, "UI00_GUAGE_RED_AVATAR")
-                    .zip(ui_resources.get_sprite_image(0, "UI00_GUAGE_RED_AVATAR")),
-                ui_resources
-                    .get_sprite(0, "UI00_GUAGE_BG_AVATAR")
-                    .zip(ui_resources.get_sprite_image(0, "UI00_GUAGE_BG_AVATAR")),
-            ),
-            NameTagType::Monster => (
-                ui_resources
-                    .get_sprite(0, "UI00_GUAGE_RED")
-                    .zip(ui_resources.get_sprite_image(0, "UI00_GUAGE_RED")),
-                ui_resources
-                    .get_sprite(0, "UI00_GUAGE_BACKGROUND")
-                    .zip(ui_resources.get_sprite_image(0, "UI00_GUAGE_BACKGROUND")),
-            ),
-            NameTagType::Npc => (None, None),
-        };
-
-        let mut health_bar_size = Vec2::ZERO;
-        let mut health_bar_foreground_uv_x_bounds = (0.0, 0.0);
-        if let (
-            Some((health_foreground_sprite, health_foreground_image)),
-            Some((health_background_sprite, health_background_image)),
-        ) = (health_foreground, health_background)
-        {
-            let bar_width = health_background_sprite.width * pixels_per_point;
-            let bar_height = health_background_sprite.height * pixels_per_point;
-            let bar_offset_y = if matches!(name_tag_type, NameTagType::Character) {
-                // Character health bar is behind name
-                name_tag_data.rects[0].screen_offset.y + name_tag_data.rects[0].screen_size.y / 2.0
-                    - bar_height / 2.0
-            } else {
-                // Monster health bar under name
-                name_tag_data.rects[0].screen_offset.y - bar_height
-            };
-            health_bar_size = Vec2::new(bar_width, bar_height);
-
-            healthbar_bg_rect = Some(WorldUiRect {
-                screen_offset: Vec2::new(-bar_width / 2.0, bar_offset_y),
-                screen_size: Vec2::new(bar_width, bar_height),
-                image: health_background_image.clone_weak(),
-                uv_min: Vec2::new(
-                    health_background_sprite.uv.min.x,
-                    health_background_sprite.uv.min.y,
-                ),
-                uv_max: Vec2::new(
-                    health_background_sprite.uv.max.x,
-                    health_background_sprite.uv.max.y,
-                ),
-                color: Color::WHITE,
-                order: ORDER_HEALTH_BACKGROUND,
-            });
-
-            health_bar_foreground_uv_x_bounds = (
-                health_foreground_sprite.uv.min.x,
-                health_foreground_sprite.uv.max.x,
-            );
-            healthbar_fg_rect = Some(WorldUiRect {
-                screen_offset: Vec2::new(-bar_width / 2.0, bar_offset_y),
-                screen_size: Vec2::new(bar_width, bar_height),
-                image: health_foreground_image.clone_weak(),
-                uv_min: Vec2::new(
-                    health_foreground_sprite.uv.min.x,
-                    health_foreground_sprite.uv.min.y,
-                ),
-                uv_max: Vec2::new(
-                    health_foreground_sprite.uv.max.x,
-                    health_foreground_sprite.uv.max.y,
-                ),
-                color: Color::WHITE,
-                order: ORDER_HEALTH_FOREGROUND,
-            });
+        let name_row = &name_tag_data.rects[0];
+        let (healthbar_bg_rect, healthbar_fg_rect) = match name_tag_type {
+            NameTagType::Character => {
+                character_healthbars(name_row, pixels_per_point, &ui_resources)
+            }
+            NameTagType::Monster => {
+                // Share the masks across all tags and generate them without relying on packed art.
+                let masks = monster_bar_masks.get_or_insert_with(|| {
+                    [
+                        images.add(rounded_healthbar_mask(
+                            MONSTER_HP_TRACK_SIZE,
+                            MONSTER_HP_RADIUS,
+                        )),
+                        images.add(rounded_healthbar_mask(
+                            MONSTER_HP_FILL_SIZE,
+                            MONSTER_HP_RADIUS - MONSTER_HP_BORDER as f32,
+                        )),
+                    ]
+                });
+                Some(monster_healthbars(name_row, pixels_per_point, masks))
+            }
+            NameTagType::Npc => None,
         }
+        .unzip();
 
         let mut target_marks: ArrayVec<WorldUiRect, 2> = ArrayVec::default();
         if let Some((target_mark_sprite, target_mark_image)) = target_mark {
             let mark_width = target_mark_sprite.width * pixels_per_point;
             let mark_height = target_mark_sprite.height * pixels_per_point;
-            let mark_offset_y =
-                name_tag_data.rects[0].screen_offset.y + name_tag_data.rects[0].screen_size.y / 2.0;
+            let mark_offset_y = name_row.screen_offset.y + name_row.screen_size.y / 2.0;
+            let bar_half_width = healthbar_bg_rect
+                .as_ref()
+                .filter(|_| matches!(name_tag_type, NameTagType::Character))
+                .map_or(0.0, |bar| bar.screen_size.x / 2.0);
 
             target_marks.push(WorldUiRect {
                 screen_offset: Vec2::new(
-                    name_tag_data.rects[0]
-                        .screen_offset
-                        .x
-                        .min(-health_bar_size.x / 2.0)
-                        - mark_width,
+                    name_row.screen_offset.x.min(-bar_half_width) - mark_width,
                     mark_offset_y - mark_height / 2.0,
                 ),
                 screen_size: Vec2::new(mark_width, mark_height),
@@ -649,8 +982,7 @@ pub fn name_tag_system(
 
             target_marks.push(WorldUiRect {
                 screen_offset: Vec2::new(
-                    (name_tag_data.rects[0].screen_offset.x + name_tag_data.rects[0].screen_size.x)
-                        .max(health_bar_size.x / 2.0),
+                    (name_row.screen_offset.x + name_row.screen_size.x).max(bar_half_width),
                     mark_offset_y - mark_height / 2.0,
                 ),
                 screen_size: Vec2::new(mark_width, mark_height),
@@ -662,10 +994,51 @@ pub fn name_tag_system(
             });
         }
 
-        for rect in name_tag_data.rects.iter() {
-            commands
-                .spawn((NameTagName, rect.clone(), NameTagBundle::default()))
-                .set_parent(name_tag_entity);
+        if matches!(name_tag_type, NameTagType::Character) {
+            let mut name = name_tag_data.rects[0].clone();
+            if staff_badge.is_none() {
+                // A cached title variant can be reused after a team change.
+                name.color = if is_hostile_character(object.team, player.as_ref()) {
+                    Color::RED
+                } else {
+                    Color::WHITE
+                };
+            }
+            let character_top = name.screen_offset.y + name.screen_size.y;
+            let character_top = healthbar_bg_rect.as_ref().map_or(character_top, |bar| {
+                character_top.max(bar.screen_offset.y + bar.screen_size.y)
+            });
+            spawn_name_tag_row(&mut commands, name_tag_entity, name, staff_badge);
+
+            let mut title_rects: ArrayVec<_, MAX_TITLE_ROWS> = name_tag_data
+                .rects
+                .iter()
+                .skip(1 + usize::from(clan.is_some()))
+                .cloned()
+                .collect();
+            let clan_anchor =
+                position_title_rows(&mut title_rects, character_top, pixels_per_point);
+            for title in title_rects {
+                commands
+                    .spawn((title, NameTagBundle::default()))
+                    .set_parent(name_tag_entity);
+            }
+            if let Some(((clan, _), name)) = clan.zip(name_tag_data.rects.get(1)) {
+                let (name, mark) = clan_name_tag_rects(
+                    name.clone(),
+                    clan_anchor,
+                    pixels_per_point,
+                    clan.level.get(),
+                );
+                commands
+                    .spawn((name, NameTagBundle::default()))
+                    .set_parent(name_tag_entity);
+                spawn_clan_marks(&mut commands, name_tag_entity, clan, mark, &ui_resources);
+            }
+        } else {
+            for rect in &name_tag_data.rects {
+                spawn_name_tag_row(&mut commands, name_tag_entity, rect.clone(), staff_badge);
+            }
         }
 
         for rect in target_marks.drain(..) {
@@ -681,7 +1054,7 @@ pub fn name_tag_system(
                 .set_parent(name_tag_entity);
         }
 
-        if let Some(rect) = healthbar_bg_rect.take() {
+        if let Some(rect) = healthbar_bg_rect {
             let healthbar = NameTagHealthbarBackground;
 
             commands
@@ -712,11 +1085,11 @@ pub fn name_tag_system(
                 .set_parent(name_tag_entity);
         }
 
-        if let Some(rect) = healthbar_fg_rect.take() {
+        if let Some(rect) = healthbar_fg_rect {
             let healthbar = NameTagHealthbarForeground {
-                full_width: health_bar_size.x,
-                uv_min_x: health_bar_foreground_uv_x_bounds.0,
-                uv_max_x: health_bar_foreground_uv_x_bounds.1,
+                full_width: rect.screen_size.x,
+                uv_min_x: rect.uv_min.x,
+                uv_max_x: rect.uv_max.x,
             };
 
             commands
@@ -751,5 +1124,372 @@ pub fn name_tag_system(
             .entity(object.entity)
             .insert(NameTagEntity(name_tag_entity))
             .add_child(name_tag_entity);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::{
+        ecs::system::CommandQueue,
+        prelude::{App, Children, Update, World},
+    };
+    use rose_game_common::messages::server::StaffRole;
+
+    use crate::{components::ClientEntityId, systems::name_tag_update_color_system};
+
+    use super::*;
+
+    #[test]
+    fn character_layout_adds_only_the_requested_rows() {
+        let context = egui::Context::default();
+        context.begin_frame(egui::RawInput::default());
+        for (clan, titles, expected_text, expected_rows) in [
+            (None, [None; 2], "Character", 1),
+            (Some("Clan Name"), [None; 2], "Character\nClan Name", 2),
+            (
+                None,
+                [Some(("Veteran", [0x44, 0x88, 0xff])), None],
+                "Character\nVeteran",
+                2,
+            ),
+        ] {
+            let layout = character_name_tag_layout(
+                "Character",
+                clan,
+                16.0,
+                egui::Color32::WHITE,
+                None,
+                titles,
+            );
+            assert_eq!(layout.text, expected_text);
+            assert_eq!(layout.sections.len(), expected_rows);
+            if titles[0].is_some() {
+                assert!(
+                    layout.sections[1].format.font_id.size < layout.sections[0].format.font_id.size
+                );
+            }
+            let galley = context.fonts(|fonts| fonts.layout_job(layout));
+            assert_eq!(galley.rows.len(), expected_rows);
+        }
+        let _ = context.end_frame();
+    }
+
+    #[test]
+    fn staff_badges_style_only_the_character_row_of_the_laid_out_name_tag() {
+        let mut world = World::new();
+        let player = world.spawn((Level::new(1), Team::default_character())).id();
+        let mut players = world.query::<PlayerQuery>();
+        let mut objects = world.query::<NameTagObjectQuery>();
+        let config = Config::default();
+        let context = egui::Context::default();
+        context.begin_frame(egui::RawInput::default());
+
+        for (name, role, hostile, expected_name, expected_tint) in [
+            ("Rose", None, false, "Rose", Color::WHITE),
+            ("[ADMIN] Rose", None, true, "[ADMIN] Rose", Color::RED),
+            (
+                "Rose",
+                Some(StaffRole::Admin),
+                true,
+                "[ADMIN] Rose",
+                Color::rgb_u8(0xc5, 0x9b, 0xff),
+            ),
+            (
+                "Iris",
+                Some(StaffRole::Support),
+                true,
+                "[SUPPORT] Iris",
+                Color::rgb_u8(0x6b, 0xe6, 0xb2),
+            ),
+        ] {
+            let (team, unbadged_tint) = if hostile {
+                (Team::with_unique_id(1), Color::RED)
+            } else {
+                (Team::default_character(), Color::WHITE)
+            };
+            let mut entity = world.spawn((
+                ClientEntity::new(ClientEntityId(1), ClientEntityType::Character),
+                ClientEntityName::new(name.into()),
+                ModelHeight::new(1.0),
+                team,
+            ));
+            if let Some(role) = role {
+                entity.insert(StaffBadge(role));
+            }
+            let entity = entity.id();
+            let object = objects.get(&world, entity).unwrap();
+            let player = players.get(&world, player).unwrap();
+            let pending = create_pending_nametag(
+                &context,
+                &object,
+                Some(&player),
+                NameTagType::Character,
+                Some("Clan Name"),
+                object.staff_badge.copied(),
+                [
+                    Some(("Veteran", [0x44, 0x88, 0xff])),
+                    Some(("Champion", [0x55, 0xaa, 0x77])),
+                ],
+                &config,
+            );
+            let rows: Vec<_> = pending
+                .galley
+                .rows
+                .iter()
+                .map(|row| row.glyphs.iter().map(|glyph| glyph.chr).collect::<String>())
+                .collect();
+            assert_eq!(rows, [expected_name, "Clan Name", "Veteran", "Champion"]);
+            assert_eq!(object.name.as_str(), name);
+            assert_eq!(
+                pending.colors[0].as_linear_rgba_f32(),
+                expected_tint.as_linear_rgba_f32()
+            );
+            assert_eq!(
+                pending.colors[1].as_linear_rgba_f32(),
+                unbadged_tint.as_linear_rgba_f32()
+            );
+            assert_eq!(pending.colors[2], Color::rgb_u8(0x44, 0x88, 0xff));
+            assert_eq!(pending.colors[3], Color::rgb_u8(0x55, 0xaa, 0x77));
+        }
+        let _ = context.end_frame();
+    }
+
+    #[test]
+    fn team_color_updates_do_not_overwrite_staff_tint() {
+        let mut app = App::new();
+        app.add_systems(Update, name_tag_update_color_system);
+        let player = app
+            .world
+            .spawn((PlayerCharacter, Level::new(1), Team::default_character()))
+            .id();
+        let mut queue = CommandQueue::default();
+        let staff_tint = Color::rgb_u8(0xc5, 0x9b, 0xff);
+        let [staff_name, ordinary_name] = [Some(StaffBadge(StaffRole::Admin)), None].map(|badge| {
+            let owner = app.world.spawn(Team::with_unique_id(1)).id();
+            let mut commands = Commands::new(&mut queue, &app.world);
+            let parent = commands
+                .spawn(NameTag {
+                    name_tag_type: NameTagType::Character,
+                })
+                .set_parent(owner)
+                .id();
+            spawn_name_tag_row(
+                &mut commands,
+                parent,
+                WorldUiRect {
+                    image: default(),
+                    screen_offset: Vec2::ZERO,
+                    screen_size: Vec2::ONE,
+                    uv_min: Vec2::ZERO,
+                    uv_max: Vec2::ONE,
+                    color: if badge.is_some() {
+                        staff_tint
+                    } else {
+                        Color::WHITE
+                    },
+                    order: ORDER_NAME,
+                },
+                badge,
+            );
+            parent
+        });
+        queue.apply(&mut app.world);
+        let tint = |world: &World, tag| {
+            let row = world.get::<Children>(tag).unwrap()[0];
+            world.get::<WorldUiRect>(row).unwrap().color
+        };
+
+        app.update();
+        assert_eq!(tint(&app.world, staff_name), staff_tint);
+        assert_eq!(tint(&app.world, ordinary_name), Color::RED);
+        app.world.entity_mut(player).insert(Team::with_unique_id(1));
+        app.update();
+        assert_eq!(tint(&app.world, staff_name), staff_tint);
+        assert_eq!(tint(&app.world, ordinary_name), Color::WHITE);
+    }
+
+    #[test]
+    fn title_changes_and_removals_invalidate_spawned_and_pending_tags() {
+        let mut app = App::new();
+        app.init_resource::<NameTagCache>().add_systems(
+            Update,
+            |mut appearance: NameTagAppearance,
+             mut commands: Commands,
+             mut cache: ResMut<NameTagCache>,
+             name_tags: Query<(Entity, &NameTagEntity)>| {
+                appearance.invalidate_changed(&mut commands, &mut cache, &name_tags);
+            },
+        );
+        let equipped = EquippedTitleIds {
+            primary: 1,
+            child: 2,
+        };
+        let changed = app.world.spawn(equipped).id();
+        let unequipped = app.world.spawn(equipped).id();
+        app.update();
+
+        let old_tag = app.world.spawn_empty().id();
+        app.world.entity_mut(changed).insert((
+            NameTagEntity(old_tag),
+            EquippedTitleIds {
+                child: 3,
+                ..equipped
+            },
+        ));
+        let context = egui::Context::default();
+        context.begin_frame(egui::RawInput::default());
+        let galley = context.fonts(|fonts| {
+            fonts.layout_job(character_name_tag_layout(
+                "Rose",
+                None,
+                16.0,
+                egui::Color32::WHITE,
+                None,
+                [
+                    Some(("Veteran", [0x44, 0x88, 0xff])),
+                    Some(("Champion", [0x55, 0xaa, 0x77])),
+                ],
+            ))
+        });
+        let _ = context.end_frame();
+        app.world.resource_mut::<NameTagCache>().pending.insert(
+            unequipped,
+            (
+                NameTagCache::key(NameTagType::Character, "Rose", None, None, equipped),
+                NameTagPendingData {
+                    galley,
+                    colors: [
+                        Color::WHITE,
+                        Color::rgb_u8(0x44, 0x88, 0xff),
+                        Color::rgb_u8(0x55, 0xaa, 0x77),
+                    ]
+                    .into_iter()
+                    .collect(),
+                    name_tag_type: NameTagType::Character,
+                },
+            ),
+        );
+        app.world
+            .entity_mut(unequipped)
+            .remove::<EquippedTitleIds>();
+        app.update();
+
+        assert!(app.world.get::<NameTagEntity>(changed).is_none());
+        assert!(app.world.get_entity(old_tag).is_none());
+        assert!(app.world.resource::<NameTagCache>().pending.is_empty());
+    }
+
+    #[test]
+    fn monster_healthbar_is_centered_below_the_name_at_each_dpi() {
+        let masks = [default(), default()];
+        for dpi in [1.0, 1.5, 2.0] {
+            let name = WorldUiRect {
+                image: default(),
+                screen_offset: Vec2::new(-24.0, 12.0) * dpi,
+                screen_size: Vec2::new(48.0, 18.0) * dpi,
+                uv_min: Vec2::ZERO,
+                uv_max: Vec2::ONE,
+                color: Color::WHITE,
+                order: ORDER_NAME,
+            };
+            let (background, fill) = monster_healthbars(&name, dpi, &masks);
+            assert_eq!(background.screen_offset.y, 0.0);
+            assert_eq!(
+                name.screen_offset.y - (background.screen_offset.y + background.screen_size.y),
+                2.0 * dpi
+            );
+            assert_eq!(background.screen_size, Vec2::new(90.0, 10.0) * dpi);
+            assert_eq!(
+                fill.screen_offset - background.screen_offset,
+                Vec2::splat(dpi)
+            );
+            assert_eq!(fill.screen_size, Vec2::new(88.0, 8.0) * dpi);
+            assert!(fill.order > background.order);
+            for bar in [background, fill] {
+                assert_eq!(bar.screen_offset.x + bar.screen_size.x / 2.0, 0.0);
+            }
+        }
+    }
+
+    #[test]
+    fn monster_healthbar_masks_have_smooth_transparent_corners() {
+        for (size, radius) in [(MONSTER_HP_TRACK_SIZE, 4.0), (MONSTER_HP_FILL_SIZE, 3.0)] {
+            let image = rounded_healthbar_mask(size, radius);
+            let [w, h] = size.map(|dimension| dimension as usize * 2);
+            let alpha = |x, y| image.data[(y * w + x) * 4 + 3];
+            for (x, y) in [(0, 0), (0, h - 1), (w - 1, 0), (w - 1, h - 1)] {
+                assert_eq!(alpha(x, y), 0);
+            }
+            assert_eq!(alpha(w / 2, h / 2), 255);
+            assert!(image
+                .data
+                .chunks_exact(4)
+                .any(|pixel| pixel[3] > 0 && pixel[3] < 255));
+        }
+    }
+
+    #[test]
+    fn title_rows_stack_between_the_name_and_clan_at_each_dpi() {
+        for dpi in [1.0, 2.0] {
+            let text_rect = |width: f32, height: f32| WorldUiRect {
+                image: default(),
+                screen_offset: Vec2::new(-width * dpi / 2.0, 0.0),
+                screen_size: Vec2::new(width, height) * dpi,
+                uv_min: Vec2::ZERO,
+                uv_max: Vec2::ONE,
+                color: Color::WHITE,
+                order: ORDER_NAME,
+            };
+            let character_top = 30.0 * dpi;
+            let mut titles = [text_rect(80.0, 16.0), text_rect(60.0, 20.0)];
+            let clan_rect = text_rect(80.0, 24.0);
+            let (old_clan, old_mark) =
+                clan_name_tag_rects(clan_rect.clone(), character_top, dpi, 1);
+            let top = position_title_rows(&mut titles, character_top, dpi);
+            let (clan, mark) = clan_name_tag_rects(clan_rect, top, dpi, 1);
+
+            assert!(titles[1].screen_offset.y > character_top);
+            assert!(
+                titles[0].screen_offset.y > titles[1].screen_offset.y + titles[1].screen_size.y
+            );
+            assert!(clan.screen_offset.y > titles[0].screen_offset.y + titles[0].screen_size.y);
+            for row in &titles {
+                assert_eq!(row.screen_offset.x + row.screen_size.x / 2.0, 0.0);
+            }
+            let shift = Vec2::new(0.0, 2.0 * TITLE_LINE_HEIGHT * dpi);
+            assert_eq!(clan.screen_offset, old_clan.screen_offset + shift);
+            assert_eq!(mark.screen_offset, old_mark.screen_offset + shift);
+            assert_eq!(
+                position_title_rows(&mut [], character_top, dpi),
+                character_top
+            );
+        }
+    }
+
+    #[test]
+    fn clan_label_is_above_the_character_and_mark_is_to_its_left() {
+        let label = WorldUiRect {
+            image: default(),
+            screen_offset: Vec2::new(-40.0, 0.0),
+            screen_size: Vec2::new(80.0, 24.0),
+            uv_min: Vec2::ZERO,
+            uv_max: Vec2::ONE,
+            color: Color::WHITE,
+            order: ORDER_NAME,
+        };
+        let (name, mark) = clan_name_tag_rects(label, 30.0, 2.0, 7);
+        assert_eq!(name.screen_offset.x, -40.0);
+        assert!(name.screen_offset.y > 30.0);
+        assert!(mark.screen_offset.y > 30.0);
+        assert_eq!(mark.screen_size, Vec2::splat(40.0));
+        assert_eq!(
+            mark.screen_offset.x + mark.screen_size.x,
+            name.screen_offset.x - 10.0
+        );
+        assert_eq!(
+            mark.screen_offset.y + mark.screen_size.y / 2.0,
+            name.screen_offset.y + name.screen_size.y / 2.0,
+        );
+        assert_eq!(name.color, clan_name_tag_color(7));
     }
 }

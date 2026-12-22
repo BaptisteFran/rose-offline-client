@@ -1,0 +1,30 @@
+<rml>
+<head>
+  <title>Write a Buff Scroll</title>
+  <link type="text/rcss" href="artisan.rcss" />
+</head>
+<body id="artisan-root" class="progression-root">
+  <div id="artisan-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="artisan-titlebar" class="progression-titlebar"><span id="artisan-title">Write a Buff Scroll</span></div>
+    <button id="artisan-close" class="progression-button progression-close" aria-label="Close Write a Buff Scroll">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="artisan-inscribe" class="progression-well artisan-view">
+      <div class="artisan-hint">Choose the buff to write on the blank scroll. Writing it costs the buff's MP.</div>
+      <div id="artisan-buff-list" class="progression-scroll artisan-list" aria-label="Buffs"/>
+      <div id="artisan-inscribe-note" class="progression-scroll artisan-note artisan-note-scroll"/>
+      <div class="artisan-field-row artisan-inscribe-footer">
+        <div id="artisan-inscribe-cost" class="progression-scroll artisan-cost artisan-note-scroll"/>
+        <div id="artisan-blank-count" class="artisan-cost"/>
+      </div>
+      <div class="artisan-actions">
+        <button id="artisan-write" class="progression-button progression-learn disabled"><span>Write</span></button>
+        <button id="artisan-inscribe-close" class="progression-button"><span>Close</span></button>
+      </div>
+    </div>
+    <div id="artisan-status" class="progression-scroll artisan-note-scroll progression-hidden"/>
+  </div>
+</body>
+</rml>

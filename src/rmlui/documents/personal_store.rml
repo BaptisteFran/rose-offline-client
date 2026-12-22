@@ -1,0 +1,74 @@
+<rml>
+<head>
+  <title>Personal Store</title>
+  <link type="text/rcss" href="personal_store.rcss" />
+</head>
+<body id="personal-store-root" class="progression-root">
+  <div id="personal-store-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="personal-store-titlebar" class="progression-titlebar"><span id="personal-store-title">Store</span></div>
+    <button id="personal-store-close" class="progression-button progression-close" aria-label="Close store">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div class="progression-tabs">
+      <button id="personal-store-for-sale" class="progression-button progression-tab active"><span>Sell</span></button>
+      <button id="personal-store-wanted" class="progression-button progression-tab"><span>Buy</span></button>
+    </div>
+    <div id="personal-store-catalogue" class="progression-well">
+      <div class="personal-store-heading">
+        <div id="personal-store-hint">For sale (double-click to buy)</div>
+        <button id="personal-store-inventory" class="progression-button"><span>Open inventory</span></button>
+      </div>
+      <div id="personal-store-scroll" class="progression-scroll">
+        <div id="personal-store-grid">
+          <div id="personal-store-slot-1" class="progression-slot"><div id="personal-store-art-1" class="progression-art"/><div id="personal-store-price-1" class="personal-store-price"/></div>
+          <div id="personal-store-slot-2" class="progression-slot"><div id="personal-store-art-2" class="progression-art"/><div id="personal-store-price-2" class="personal-store-price"/></div>
+          <div id="personal-store-slot-3" class="progression-slot"><div id="personal-store-art-3" class="progression-art"/><div id="personal-store-price-3" class="personal-store-price"/></div>
+          <div id="personal-store-slot-4" class="progression-slot"><div id="personal-store-art-4" class="progression-art"/><div id="personal-store-price-4" class="personal-store-price"/></div>
+          <div id="personal-store-slot-5" class="progression-slot"><div id="personal-store-art-5" class="progression-art"/><div id="personal-store-price-5" class="personal-store-price"/></div>
+          <div id="personal-store-slot-6" class="progression-slot"><div id="personal-store-art-6" class="progression-art"/><div id="personal-store-price-6" class="personal-store-price"/></div>
+          <div id="personal-store-slot-7" class="progression-slot"><div id="personal-store-art-7" class="progression-art"/><div id="personal-store-price-7" class="personal-store-price"/></div>
+          <div id="personal-store-slot-8" class="progression-slot"><div id="personal-store-art-8" class="progression-art"/><div id="personal-store-price-8" class="personal-store-price"/></div>
+          <div id="personal-store-slot-9" class="progression-slot"><div id="personal-store-art-9" class="progression-art"/><div id="personal-store-price-9" class="personal-store-price"/></div>
+          <div id="personal-store-slot-10" class="progression-slot"><div id="personal-store-art-10" class="progression-art"/><div id="personal-store-price-10" class="personal-store-price"/></div>
+          <div id="personal-store-slot-11" class="progression-slot"><div id="personal-store-art-11" class="progression-art"/><div id="personal-store-price-11" class="personal-store-price"/></div>
+          <div id="personal-store-slot-12" class="progression-slot"><div id="personal-store-art-12" class="progression-art"/><div id="personal-store-price-12" class="personal-store-price"/></div>
+          <div id="personal-store-slot-13" class="progression-slot"><div id="personal-store-art-13" class="progression-art"/><div id="personal-store-price-13" class="personal-store-price"/></div>
+          <div id="personal-store-slot-14" class="progression-slot"><div id="personal-store-art-14" class="progression-art"/><div id="personal-store-price-14" class="personal-store-price"/></div>
+          <div id="personal-store-slot-15" class="progression-slot"><div id="personal-store-art-15" class="progression-art"/><div id="personal-store-price-15" class="personal-store-price"/></div>
+          <div id="personal-store-slot-16" class="progression-slot"><div id="personal-store-art-16" class="progression-art"/><div id="personal-store-price-16" class="personal-store-price"/></div>
+          <div id="personal-store-slot-17" class="progression-slot"><div id="personal-store-art-17" class="progression-art"/><div id="personal-store-price-17" class="personal-store-price"/></div>
+          <div id="personal-store-slot-18" class="progression-slot"><div id="personal-store-art-18" class="progression-art"/><div id="personal-store-price-18" class="personal-store-price"/></div>
+          <div id="personal-store-slot-19" class="progression-slot"><div id="personal-store-art-19" class="progression-art"/><div id="personal-store-price-19" class="personal-store-price"/></div>
+          <div id="personal-store-slot-20" class="progression-slot"><div id="personal-store-art-20" class="progression-art"/><div id="personal-store-price-20" class="personal-store-price"/></div>
+          <div id="personal-store-slot-21" class="progression-slot"><div id="personal-store-art-21" class="progression-art"/><div id="personal-store-price-21" class="personal-store-price"/></div>
+          <div id="personal-store-slot-22" class="progression-slot"><div id="personal-store-art-22" class="progression-art"/><div id="personal-store-price-22" class="personal-store-price"/></div>
+          <div id="personal-store-slot-23" class="progression-slot"><div id="personal-store-art-23" class="progression-art"/><div id="personal-store-price-23" class="personal-store-price"/></div>
+          <div id="personal-store-slot-24" class="progression-slot"><div id="personal-store-art-24" class="progression-art"/><div id="personal-store-price-24" class="personal-store-price"/></div>
+          <div id="personal-store-slot-25" class="progression-slot"><div id="personal-store-art-25" class="progression-art"/><div id="personal-store-price-25" class="personal-store-price"/></div>
+          <div id="personal-store-slot-26" class="progression-slot"><div id="personal-store-art-26" class="progression-art"/><div id="personal-store-price-26" class="personal-store-price"/></div>
+          <div id="personal-store-slot-27" class="progression-slot"><div id="personal-store-art-27" class="progression-art"/><div id="personal-store-price-27" class="personal-store-price"/></div>
+          <div id="personal-store-slot-28" class="progression-slot"><div id="personal-store-art-28" class="progression-art"/><div id="personal-store-price-28" class="personal-store-price"/></div>
+          <div id="personal-store-slot-29" class="progression-slot"><div id="personal-store-art-29" class="progression-art"/><div id="personal-store-price-29" class="personal-store-price"/></div>
+          <div id="personal-store-slot-30" class="progression-slot"><div id="personal-store-art-30" class="progression-art"/><div id="personal-store-price-30" class="personal-store-price"/></div>
+        </div>
+      </div>
+    </div>
+    <div id="personal-store-notice" class="personal-store-note progression-hidden"/>
+    <div id="personal-store-order" class="progression-well progression-scroll progression-hidden">
+      <div id="personal-store-order-name"/>
+      <div class="personal-store-order-row">
+        <div id="personal-store-quantity-label">Quantity:</div>
+        <div id="personal-store-quantity"><span id="personal-store-quantity-value">1</span></div>
+        <div id="personal-store-total"/>
+      </div>
+      <div id="personal-store-order-error" class="personal-store-note progression-hidden"/>
+      <div class="personal-store-order-row">
+        <button id="personal-store-confirm" class="progression-button progression-learn"><span id="personal-store-confirm-label">Confirm purchase</span></button>
+        <button id="personal-store-cancel" class="progression-button"><span>Cancel</span></button>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

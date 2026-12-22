@@ -1,0 +1,64 @@
+<rml>
+<head>
+  <title>Dungeon Finder</title>
+  <link type="text/rcss" href="dungeon_finder.rcss" />
+</head>
+<body id="dungeon-finder-root" class="progression-root">
+  <div id="dungeon-finder-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="dungeon-finder-titlebar" class="progression-titlebar"><span>Dungeon Finder</span></div>
+    <button id="dungeon-finder-close" class="progression-button progression-close" aria-label="Close Dungeon Finder">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div class="progression-tabs dungeon-finder-tabs">
+      <button id="dungeon-finder-tab-dungeons" class="progression-button active"><span>Dungeons</span></button>
+      <button id="dungeon-finder-tab-trials" class="progression-button"><span>Trials</span></button>
+    </div>
+    <div id="dungeon-finder-content" class="progression-scroll">
+      <div id="dungeon-finder-list-dungeons" class="progression-well progression-scroll dungeon-finder-list">
+        <div class="progression-empty">Waiting for the dungeon list…</div>
+      </div>
+      <div id="dungeon-finder-list-trials" class="progression-well progression-scroll dungeon-finder-list progression-hidden"/>
+      <div class="dungeon-finder-toolbar">
+        <button id="dungeon-finder-refresh" class="progression-button"><span>Refresh list</span></button>
+        <button id="dungeon-finder-leaderboard" class="progression-button disabled"><span>Leaderboard</span></button>
+      </div>
+      <div id="dungeon-finder-details" class="progression-well progression-scroll dungeon-finder-details progression-hidden">
+        <div id="dungeon-finder-name" class="dungeon-finder-detail-title"/>
+        <div id="dungeon-finder-description"/>
+        <div class="dungeon-finder-detail-line">
+          <span class="dungeon-finder-key">Level</span><span id="dungeon-finder-level" class="dungeon-finder-value"/>
+        </div>
+        <div class="dungeon-finder-detail-line">
+          <span class="dungeon-finder-key">Players</span><span id="dungeon-finder-players" class="dungeon-finder-value"/>
+        </div>
+        <div id="dungeon-finder-rewards-line" class="dungeon-finder-detail-line progression-hidden">
+          <span class="dungeon-finder-key">Rewards</span><span id="dungeon-finder-rewards" class="dungeon-finder-value"/>
+        </div>
+        <div id="dungeon-finder-bosses-line" class="dungeon-finder-detail-line progression-hidden">
+          <span class="dungeon-finder-key">Bosses</span><span id="dungeon-finder-bosses" class="dungeon-finder-value"/>
+        </div>
+      </div>
+      <div id="dungeon-finder-roles" class="dungeon-finder-roles progression-hidden">
+        <span class="dungeon-finder-key">Queue as:</span>
+        <button id="dungeon-finder-role-tank" class="progression-button dungeon-finder-role"><span>Tank</span></button>
+        <button id="dungeon-finder-role-healer" class="progression-button dungeon-finder-role"><span>Healer</span></button>
+        <button id="dungeon-finder-role-dps" class="progression-button dungeon-finder-role"><span>DPS</span></button>
+      </div>
+      <div id="dungeon-finder-activity" class="progression-hidden">
+        <div id="dungeon-finder-mode-status"/>
+        <div id="dungeon-finder-queue-roles" class="progression-hidden"/>
+      </div>
+      <div id="dungeon-finder-actions" class="dungeon-finder-actions progression-hidden">
+        <button id="dungeon-finder-enter" class="progression-button"><span>Enter with my group</span></button>
+        <button id="dungeon-finder-queue" class="progression-button"><span>Find a random group</span></button>
+        <button id="dungeon-finder-bots" class="progression-button progression-hidden"><span>Start with bots</span></button>
+        <button id="dungeon-finder-unqueue" class="progression-button dungeon-finder-exit progression-hidden"><span>Leave queue</span></button>
+        <button id="dungeon-finder-leave" class="progression-button dungeon-finder-exit progression-hidden"><span>Leave dungeon…</span></button>
+      </div>
+      <div id="dungeon-finder-notice" class="progression-hidden"/>
+    </div>
+  </div>
+</body>
+</rml>

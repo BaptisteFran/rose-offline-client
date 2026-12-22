@@ -1,11 +1,13 @@
-use bevy::prelude::{Changed, Or, ParamSet, Query, Res};
-
-use rose_game_common::components::{
-    AbilityValues, BasicStats, CharacterInfo, Equipment, HealthPoints, Level, ManaPoints, MoveMode,
-    MoveSpeed, Npc, SkillList, StatusEffects,
+use bevy::prelude::{
+    Changed, DetectChanges, Entity, Or, ParamSet, Query, Ref, RemovedComponents, Res,
 };
 
-use crate::resources::GameData;
+use rose_game_common::components::{
+    AbilityValues, BasicStats, CharacterInfo, EffectivePlayerStats, Equipment, HealthPoints, Level,
+    ManaPoints, MoveMode, MoveSpeed, Npc, SkillList, StatusEffects,
+};
+
+use crate::{resources::GameData, rosebrowser_features::achievement_titles::TitleBonuses};
 
 pub fn ability_values_system(
     mut query_set: ParamSet<(
@@ -18,6 +20,7 @@ pub fn ability_values_system(
                 &BasicStats,
                 &SkillList,
                 &StatusEffects,
+                Option<&TitleBonuses>,
             ),
             Or<(
                 Changed<CharacterInfo>,
@@ -26,23 +29,24 @@ pub fn ability_values_system(
                 Changed<BasicStats>,
                 Changed<SkillList>,
                 Changed<StatusEffects>,
+                Changed<TitleBonuses>,
             )>,
         >,
         Query<
             (&mut AbilityValues, &Npc, &StatusEffects),
             Or<(Changed<Npc>, Changed<StatusEffects>)>,
         >,
-        Query<
-            (
-                &mut AbilityValues,
-                &MoveMode,
-                &mut MoveSpeed,
-                &mut HealthPoints,
-                Option<&mut ManaPoints>,
-            ),
-            Or<(Changed<AbilityValues>, Changed<MoveMode>)>,
-        >,
+        Query<(
+            Entity,
+            &mut AbilityValues,
+            Ref<MoveMode>,
+            &mut MoveSpeed,
+            &mut HealthPoints,
+            Option<&mut ManaPoints>,
+            Option<Ref<EffectivePlayerStats>>,
+        )>,
     )>,
+    mut removed_effective_stats: RemovedComponents<EffectivePlayerStats>,
     game_data: Res<GameData>,
 ) {
     query_set.p0().for_each_mut(
@@ -54,16 +58,19 @@ pub fn ability_values_system(
             basic_stats,
             skill_list,
             status_effects,
+            title_bonuses,
         )| {
-            // Update character ability values
-            *ability_values = game_data.ability_value_calculator.calculate(
-                character_info,
-                level,
-                equipment,
-                basic_stats,
-                skill_list,
-                status_effects,
-            );
+            *ability_values = game_data
+                .ability_value_calculator
+                .calculate_with_title_bonuses(
+                    character_info,
+                    level,
+                    equipment,
+                    basic_stats,
+                    skill_list,
+                    status_effects,
+                    TitleBonuses::as_slice(title_bonuses),
+                );
         },
     );
 
@@ -82,30 +89,41 @@ pub fn ability_values_system(
                 .unwrap();
         });
 
-    query_set.p2().for_each_mut(
-        |(mut ability_values, move_mode, mut move_speed, mut health_points, mana_points)| {
-            // Update is_driving so vehicle stats are used correctly
-            ability_values.is_driving = matches!(move_mode, MoveMode::Drive);
+    let cleared_stats: Vec<_> = removed_effective_stats.iter().collect();
+    for (entity, mut abilities, mode, mut speed, mut hp, mp, effective) in &mut query_set.p2() {
+        let local_changed =
+            abilities.is_changed() || mode.is_changed() || cleared_stats.contains(&entity);
+        if local_changed {
+            abilities.is_driving = matches!(*mode, MoveMode::Drive);
+        }
 
-            // Limit hp to max health
-            let max_hp = ability_values.get_max_health();
-            if health_points.hp > max_hp {
-                health_points.hp = max_hp;
+        let (pace, caps) = match effective {
+            Some(stats) => (
+                stats.move_speed,
+                // A legacy stat change can arrive before the new snapshot. Do not clamp
+                // a newer HP/MP update just because the local ability values changed.
+                stats
+                    .is_changed()
+                    .then_some((stats.max_health, stats.max_mana)),
+            ),
+            None if local_changed => (
+                abilities.get_move_speed(&mode),
+                Some((abilities.get_max_health(), abilities.get_max_mana())),
+            ),
+            None => continue,
+        };
+        if (speed.speed - pace).abs() > f32::EPSILON {
+            speed.speed = pace;
+        }
+        if let Some((max_hp, max_mp)) = caps {
+            if hp.hp > max_hp {
+                hp.hp = max_hp;
             }
-
-            // Limit mp to max mana
-            if let Some(mut mana_points) = mana_points {
-                let max_mp = ability_values.get_max_mana();
-                if mana_points.mp > max_mp {
-                    mana_points.mp = max_mp;
+            if let Some(mut mp) = mp {
+                if mp.mp > max_mp {
+                    mp.mp = max_mp;
                 }
             }
-
-            // Update move speed
-            let updated_move_speed = ability_values.get_move_speed(move_mode);
-            if (move_speed.speed - updated_move_speed).abs() > f32::EPSILON {
-                move_speed.speed = updated_move_speed;
-            }
-        },
-    );
+        }
+    }
 }

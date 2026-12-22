@@ -1,0 +1,40 @@
+<rml>
+<head>
+  <title>GM Panel</title>
+  <link type="text/rcss" href="admin_panel.rcss" />
+</head>
+<body id="admin-panel-root" class="progression-root">
+  <div id="admin-panel-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="admin-panel-titlebar" class="progression-titlebar"><span id="admin-panel-title">GM Panel</span></div>
+    <button id="admin-panel-close" class="progression-button progression-close" aria-label="Close panel">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="admin-panel-browse" class="progression-viewports">
+      <div id="admin-panel-tabs" class="progression-tabs">
+        <button id="admin-panel-tab-items" class="progression-button active"><span>Items</span></button>
+        <button id="admin-panel-tab-monsters" class="progression-button"><span>Monsters</span></button>
+        <button id="admin-panel-tab-maps" class="progression-button"><span>Maps</span></button>
+        <button id="admin-panel-tab-players" class="progression-button"><span>Players</span></button>
+        <button id="admin-panel-tab-rates" class="progression-button"><span>Rates</span></button>
+        <button id="admin-panel-tab-commands" class="progression-button"><span>Commands</span></button>
+      </div>
+      <div id="admin-panel-scroll" class="progression-scroll"><div id="admin-panel-content"/></div>
+      <div id="admin-panel-notice" class="progression-hidden" aria-live="polite"/>
+    </div>
+    <div id="admin-panel-confirmation" class="progression-scroll progression-hidden">
+      <div class="admin-confirm-card">
+        <div class="admin-confirm-kicker">Game state change</div>
+        <div class="admin-confirm-title">Confirm GM command</div>
+        <div class="admin-note">Review the exact command before sending:</div>
+        <div id="admin-panel-confirm-command"/>
+        <div class="admin-actions">
+          <button id="admin-panel-cancel" class="progression-button admin-action"><span>Cancel</span></button>
+          <button id="admin-panel-confirm" class="progression-button admin-action"><span>Confirm and send</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

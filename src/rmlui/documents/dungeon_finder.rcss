@@ -1,0 +1,141 @@
+#dungeon-finder-titlebar > span { pointer-events: none; }
+
+.dungeon-finder-tabs {
+  gap: 4px;
+  margin: 0 3px 6px;
+}
+.dungeon-finder-tabs > button {
+  flex: 1 1 0px;
+  min-width: 0;
+  height: 28px;
+}
+.dungeon-finder-tabs > button.active { border-bottom-width: 2px; }
+.dungeon-finder-tabs > button.active > span { color: #ffe0ac; font-weight: bold; }
+
+/* The clips are square inside the rounded chrome. Scroll the whole content on short screens. */
+#dungeon-finder-content { padding: 0 3px 4px; }
+.dungeon-finder-list, .dungeon-finder-details {
+  display: block;
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  border-radius: 0;
+  overscroll-behavior: auto;
+}
+.dungeon-finder-list {
+  max-height: 158px;
+  padding: 4px;
+}
+.dungeon-finder-list .progression-empty { text-align: center; }
+
+.dungeon-finder-list .dungeon-finder-tile {
+  width: 100%;
+  height: auto;
+  min-height: 38px;
+  margin-bottom: 3px;
+  padding: 4px 8px;
+  flex-direction: column;
+  align-items: stretch;
+  border-color: #dfce9b47;
+  background-color: #041d23b3;
+  decorator: none;
+  line-height: 16px;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+}
+.dungeon-finder-tile:last-child { margin-bottom: 0; }
+.dungeon-finder-list .dungeon-finder-tile:hover,
+.dungeon-finder-list .dungeon-finder-tile:focus { border-color: #dfce9b94; background-color: #195050b3; }
+.dungeon-finder-list .dungeon-finder-tile.active { border-color: #ffe0ac; background-color: #5a461e99; }
+.dungeon-finder-tile-name, .dungeon-finder-detail-title { color: #ffe0ac; font-weight: bold; }
+.dungeon-finder-tile-meta { color: #bbd0c8; font-size: 11px; line-height: 14px; }
+
+
+.dungeon-finder-toolbar, .dungeon-finder-roles, .dungeon-finder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.dungeon-finder-toolbar > button {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+#dungeon-finder-details {
+  max-height: 158px;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 16px;
+  word-break: break-word;
+}
+.dungeon-finder-detail-title { padding-bottom: 3px; font-size: 14px; line-height: 18px; }
+#dungeon-finder-description { white-space: pre-wrap; }
+.dungeon-finder-detail-line { display: flex; gap: 6px; margin-top: 2px; }
+.dungeon-finder-key { flex: 0 0 62px; color: #bbd0c8; font-size: 12px; }
+.dungeon-finder-value { flex: 1 1 0px; min-width: 0; }
+
+.dungeon-finder-role {
+  flex: 1 1 52px;
+  height: 26px;
+}
+.dungeon-finder-role.active > span { color: #ffe0ac; font-weight: bold; }
+
+#dungeon-finder-activity {
+  margin-bottom: 6px;
+  padding: 5px 8px;
+  border: 1px #dfce9b47;
+  background-color: #052327a6;
+  text-align: center;
+  font-size: 12px;
+  word-break: break-word;
+}
+#dungeon-finder-activity.queued { border-color: #78b4ff66; background-color: #142846b3; color: #aad2ff; }
+#dungeon-finder-queue-roles { margin-top: 2px; color: #c0d0e0; font-size: 11px; }
+
+.dungeon-finder-actions > button {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 6px;
+  line-height: 16px;
+  font-weight: bold;
+  white-space: normal;
+  word-break: break-word;
+}
+.dungeon-finder-actions > button > span { min-width: 0; }
+.dungeon-finder-exit > span { color: #ffa08c; }
+#dungeon-finder-notice {
+  padding: 3px 6px;
+  color: #d3ded7;
+  font-size: 12px;
+  text-align: center;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+#dungeon-finder-notice.error { color: #ff9a8b; }
+
+.rose-classic .dungeon-finder-key, .rose-classic .dungeon-finder-tile-meta { color: #bebebe; }
+.dungeon-finder-tile.current .dungeon-finder-tile-meta { color: #dbb8ff; }
+.rose-classic .dungeon-finder-list .dungeon-finder-tile {
+  border-color: #ffffff1f;
+  background-color: #00000059;
+  decorator: none;
+}
+.rose-classic .dungeon-finder-list .dungeon-finder-tile:hover,
+.rose-classic .dungeon-finder-list .dungeon-finder-tile:focus { background-color: #50505080; }
+.rose-classic .dungeon-finder-list .dungeon-finder-tile.active { border-color: #ffe0ac; background-color: #5a461e80; }
+.rose-classic #dungeon-finder-activity { border-color: #777; background-color: #282828a6; }
+.rose-classic #dungeon-finder-activity.queued { border-color: #78b4ff66; background-color: #14284680; }
+
+@media (max-height: 420px) {
+  .dungeon-finder-list, #dungeon-finder-details { max-height: 104px; }
+}
+@media (max-height: 320px) {
+  #dungeon-finder-titlebar { height: 36px; margin-bottom: 4px; padding: 7px 40px 6px 10px; }
+  #dungeon-finder-close { width: 32px; height: 32px; }
+  #dungeon-finder-close .progression-close-face { top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 11px; }
+}

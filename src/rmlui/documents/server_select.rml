@@ -1,0 +1,27 @@
+<rml>
+<head>
+  <title>Server Select</title>
+  <link type="text/rcss" href="server_select.rcss" />
+</head>
+<body id="server-select-root">
+  <div class="server-select-placement">
+    <div id="server-select-window">
+      <div class="server-select-corner server-select-corner-tl" />
+      <div class="server-select-corner server-select-corner-tr" />
+      <div class="server-select-corner server-select-corner-bl" />
+      <div class="server-select-corner server-select-corner-br" />
+      <div class="server-select-title">Server Select</div>
+      <div id="server-select-worlds" class="server-select-list" />
+      <div id="server-select-channels" class="server-select-hidden">
+        <div class="server-select-channel-label">Channel</div>
+        <div id="server-select-channel-list" class="server-select-list" />
+      </div>
+      <div id="server-select-no-channels" class="server-select-message server-select-hidden">No channels reported for this server yet.</div>
+      <div class="server-select-actions">
+        <div id="server-select-connect" class="server-select-button server-select-disabled">Connect</div>
+        <div id="server-select-back" class="server-select-button">Back</div>
+      </div>
+    </div>
+  </div>
+</body>
+</rml>

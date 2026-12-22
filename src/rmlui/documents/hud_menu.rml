@@ -1,0 +1,43 @@
+<rml>
+<head>
+  <title>RoseBrowser Menu</title>
+  <link type="text/rcss" href="hud_menu.rcss" />
+</head>
+<body id="rose-hud-menu" class="hud-menu-collapsed">
+  <div id="hud-menu-stage">
+    <div class="hud-menu-fade hud-menu-fade-left"/><div class="hud-menu-fade hud-menu-fade-right"/>
+    <div class="hud-menu-corner hud-menu-corner-tl"/><div class="hud-menu-corner hud-menu-corner-tr"/>
+    <div class="hud-menu-corner hud-menu-corner-bl"/><div class="hud-menu-corner hud-menu-corner-br"/>
+    <div class="hud-menu-rail hud-menu-rail-left"><div class="hud-menu-rail-top"/><div class="hud-menu-rail-bottom"/></div>
+    <div class="hud-menu-rail hud-menu-rail-right"><div class="hud-menu-rail-top"/><div class="hud-menu-rail-bottom"/></div>
+    <div class="hud-menu-utility-wash">
+      <div class="hud-menu-utility-wash-left"><div class="hud-menu-utility-line"/></div>
+      <div class="hud-menu-utility-wash-right"><div class="hud-menu-utility-line"/></div>
+    </div>
+    <div class="hud-menu-edge hud-menu-left">
+      <div class="hud-menu-cell"><div id="hud-menu-character" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Character</div></div></div>
+      <div class="hud-menu-cell"><div id="hud-menu-inventory" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Inventory</div></div></div>
+      <div class="hud-menu-cell"><div id="hud-menu-skill-list" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Skill List</div></div></div>
+      <div class="hud-menu-cell"><div id="hud-menu-quest-list" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Quest List</div></div></div>
+      <div class="hud-menu-cell"><div id="hud-menu-pet" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Pet</div></div></div>
+    </div>
+    <div class="hud-menu-edge hud-menu-right">
+      <div class="hud-menu-cell"><div id="hud-menu-clan" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Clan</div></div></div>
+      <div class="hud-menu-cell"><div id="hud-menu-friendlist" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Friends</div></div></div>
+      <div class="hud-menu-cell"><div id="hud-menu-item-mall" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Item Mall</div></div></div>
+      <div class="hud-menu-cell"><div id="hud-menu-minimap" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Minimap</div></div></div>
+      <div class="hud-menu-cell"/>
+    </div>
+    <div class="hud-menu-utility">
+      <div id="hud-menu-chat" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Chat</div></div>
+      <div id="hud-menu-settings" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Settings</div></div>
+      <div id="hud-menu-help" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div class="hud-menu-label">Help</div></div>
+      <div id="hud-menu-admin-panel" class="hud-menu-action"><div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div><div id="hud-menu-staff-label" class="hud-menu-label">Admin Panel</div></div>
+    </div>
+  </div>
+  <div id="hud-menu-toggle" class="hud-menu-action">
+    <div class="hud-menu-icon"><div class="hud-menu-pictogram"/></div>
+    <div class="hud-menu-open-label">Close</div><div class="hud-menu-closed-label">Menu</div>
+  </div>
+</body>
+</rml>

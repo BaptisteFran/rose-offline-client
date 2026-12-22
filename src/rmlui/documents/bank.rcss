@@ -1,0 +1,144 @@
+#bank-window { width: 390px; height: 448px; }
+#bank-title { pointer-events: none; }
+#bank-hint {
+  flex-shrink: 0;
+  padding: 0 3px 4px;
+  color: #bbd0c8;
+  font-size: 11px;
+  line-height: 14px;
+}
+#bank-tabs .progression-tab { padding: 0 2px; font-size: 11px; }
+#bank-tab-4 { flex-grow: 1.5; }
+
+#bank-scroll { display: block; border-radius: 0; }
+#bank-grid { padding: 4px; }
+.bank-slot-row { display: flex; justify-content: center; gap: 4px; }
+.bank-slot-row + .bank-slot-row { margin-top: 4px; }
+.bank-slot-row .progression-slot { flex: 0 1 40px; min-width: 0; }
+.bank-slot-row .progression-slot:hover { border-color: #dfce9b; }
+#bank-grid .progression-slot.bank-drop-active { border-color: #ffe696; }
+#bank-window .slot-count {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 13px;
+  padding: 0 2px;
+  background-color: #141414c9;
+  font-size: 10px;
+  line-height: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+#bank-sort {
+  flex-shrink: 0;
+  align-self: center;
+  width: 60px;
+  margin-top: 4px;
+  font-size: 11px;
+}
+#bank-balance-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px #dfce9b59;
+  line-height: 16px;
+}
+#bank-balance { color: #ffe696; white-space: nowrap; }
+.bank-actions, .bank-key-row { display: flex; flex-shrink: 0; gap: 4px; }
+.bank-actions, #bank-done { margin-top: 4px; }
+.bank-actions .progression-button, .bank-key-row .progression-button { flex: 1 1 0px; min-width: 0; }
+#bank-done { flex-shrink: 0; }
+
+/* The shield is a child of Storage, not a document-sized modal. */
+#bank-amount {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 7px;
+  background-color: #0008;
+  pointer-events: auto;
+}
+#bank-amount.progression-hidden, #bank-amount-item.progression-hidden { display: none; }
+#bank-amount-card {
+  position: relative;
+  width: 228px;
+  height: 356px;
+  min-height: 0;
+  background-color: #103438;
+}
+#bank-amount-card.item-amount { height: 400px; }
+#bank-amount-title {
+  height: 40px;
+  margin-bottom: 5px;
+  padding: 8px 36px 6px 9px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 16px;
+  cursor: default;
+}
+#bank-amount-close { top: 3px; right: 3px; width: 32px; height: 32px; }
+#bank-amount-scroll { padding: 0 2px; }
+#bank-amount-item { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+#bank-amount-item .progression-slot { width: 32px; height: 32px; cursor: default; }
+#bank-amount-name { min-width: 0; word-break: break-word; }
+#bank-amount-field {
+  box-sizing: border-box;
+  height: 42px;
+  padding: 0 5px;
+  border: 1px #dfce9b94;
+  border-radius: 4px;
+  background-color: #041e24cc;
+  line-height: 40px;
+  text-align: center;
+  cursor: text;
+}
+#bank-amount-field:hover, #bank-amount-field.editing { border-color: #dfce9b; }
+#bank-amount-value {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+#bank-amount-value.editing { visibility: hidden; }
+#bank-amount-help { margin: 3px 0; min-height: 14px; color: #bbd0c8; font-size: 11px; line-height: 14px; }
+.bank-key-row + .bank-key-row { margin-top: 3px; }
+.bank-key-row .progression-button, #bank-amount-actions .progression-button { height: 44px; }
+
+@media (max-height: 360px) {
+  #bank-titlebar { height: 32px; margin-bottom: 4px; padding: 4px 38px 4px 10px; }
+  #bank-close { width: 28px; height: 28px; }
+  #bank-close .progression-close-face { top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px; }
+  #bank-hint { line-height: 12px; padding-bottom: 2px; }
+  #bank-tabs .progression-tab, #bank-sort, #bank-deposit, #bank-withdraw, #bank-done { height: 20px; line-height: 17px; }
+
+  #bank-sort, .bank-actions, #bank-done { margin-top: 3px; }
+  #bank-balance-row { margin-top: 3px; padding-top: 2px; line-height: 14px; }
+}
+@media (max-height: 240px) {
+  #bank-grid { padding: 2px; }
+  .bank-slot-row .progression-slot { height: 26px; }
+}
+@media (max-height: 390px) {
+  #bank-amount-field, .bank-key-row .progression-button, #bank-amount-actions .progression-button { height: 30px; }
+  #bank-amount-field { line-height: 28px; }
+}
+.rose-classic #bank-hint, .rose-classic #bank-amount-help { color: #bebebe; }
+.rose-classic #bank-balance-row { border-top-color: #777; }
+.rose-classic .bank-slot-row .progression-slot:hover { border-color: #aaa; }
+.rose-classic #bank-amount-card { background-color: #323232; }
+.rose-classic #bank-amount-field { border-color: #777; background-color: #14141480; }
+.rose-classic #bank-amount-field:hover, .rose-classic #bank-amount-field.editing { border-color: #aaa; }

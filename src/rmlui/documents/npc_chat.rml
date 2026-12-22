@@ -1,0 +1,21 @@
+<rml>
+<head>
+  <title>RoseBrowser Conversation</title>
+  <link type="text/rcss" href="npc_chat.rcss" />
+</head>
+<body id="npc-chat-root" class="progression-root">
+  <div id="npc-chat-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="npc-chat-titlebar" class="progression-titlebar"><span id="npc-chat-title">Conversation</span></div>
+    <button id="npc-chat-close" class="progression-button progression-close" aria-label="Close conversation">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="npc-chat-scroll" class="progression-scroll">
+      <div id="npc-chat-message" class="progression-hidden"/>
+      <div id="npc-chat-replies"/>
+      <button id="npc-chat-end" class="npc-chat-reply"><span>0. Close</span></button>
+    </div>
+  </div>
+</body>
+</rml>

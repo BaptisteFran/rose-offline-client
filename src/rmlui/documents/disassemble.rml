@@ -1,0 +1,33 @@
+<rml>
+<head>
+  <title>Disassemble</title>
+  <link type="text/rcss" href="artisan.rcss" />
+</head>
+<body id="artisan-root" class="progression-root">
+  <div id="artisan-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="artisan-titlebar" class="progression-titlebar"><span id="artisan-title">Disassemble</span></div>
+    <button id="artisan-close" class="progression-button progression-close" aria-label="Close Disassemble">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="artisan-disassemble" class="progression-well artisan-view">
+      <div class="artisan-hint">Drag an item here. If it holds a gem, the gem is extracted first.</div>
+      <div class="artisan-item-row">
+        <div id="artisan-disassemble-slot" class="progression-slot artisan-drop-slot"><div id="artisan-disassemble-art" class="progression-art"/></div>
+        <div id="artisan-disassemble-name" class="artisan-item-name">No item selected</div>
+      </div>
+      <div id="artisan-disassemble-note" class="progression-scroll artisan-note artisan-note-scroll"/>
+      <div id="artisan-disassemble-scroll" class="progression-scroll artisan-list">
+        <div id="artisan-disassemble-preview-label" class="artisan-section-label"/>
+        <div id="artisan-disassemble-preview"/>
+      </div>
+      <div class="artisan-actions">
+        <button id="artisan-inventory" class="progression-button"><span>Open Inventory</span></button>
+        <button id="artisan-break" class="progression-button disabled"><span id="artisan-break-label">Disassemble</span></button>
+      </div>
+    </div>
+    <div id="artisan-status" class="progression-scroll artisan-note-scroll progression-hidden"/>
+  </div>
+</body>
+</rml>

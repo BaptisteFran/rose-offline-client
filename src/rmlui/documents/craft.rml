@@ -1,0 +1,87 @@
+<rml>
+<head>
+  <title>Crafting</title>
+  <link type="text/rcss" href="artisan.rcss" />
+</head>
+<body id="artisan-root" class="progression-root">
+  <div id="artisan-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="artisan-titlebar" class="progression-titlebar"><span id="artisan-title">Crafting</span></div>
+    <button id="artisan-close" class="progression-button progression-close" aria-label="Close Crafting">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div id="artisan-craft" class="progression-well artisan-view">
+      <div id="artisan-craft-note" class="progression-scroll artisan-note artisan-note-scroll"/>
+      <div class="artisan-field-row">
+        <span>Type</span>
+        <div id="artisan-craft-type-host" class="artisan-select-wrap">
+          <select id="artisan-craft-type" aria-label="Crafting type"></select><span class="artisan-select-chevron" aria-hidden="true">▾</span>
+        </div>
+      </div>
+      <div class="artisan-craft-columns">
+        <div id="artisan-recipe-list" class="progression-scroll artisan-list"/>
+        <div id="artisan-craft-detail" class="progression-scroll artisan-detail">
+          <div class="artisan-section-label">Item</div>
+          <div class="artisan-item-row">
+            <div class="progression-slot artisan-item-slot"><div id="artisan-item-art" class="progression-art"/></div>
+            <div id="artisan-item-name" class="artisan-item-name">No recipe selected</div>
+          </div>
+          <div class="artisan-recipe-stats">
+            <div id="artisan-item-level" class="artisan-hint"/>
+            <div id="artisan-success-rate" class="artisan-cost"/>
+          </div>
+          <div id="artisan-craft-cost" class="artisan-cost"/>
+          <div id="artisan-materials">
+            <div class="artisan-section-label">Materials</div>
+            <div id="artisan-material-1" class="artisan-material">
+              <div id="artisan-mat-slot-1" class="progression-slot artisan-drop-slot"><div id="artisan-mat-art-1" class="progression-art"/></div>
+              <div class="artisan-material-info">
+                <div id="artisan-mat-name-1" class="artisan-material-name"/>
+                <div class="artisan-mat-track"><div id="artisan-mat-fill-1" class="artisan-mat-fill"/></div>
+              </div>
+            </div>
+            <div id="artisan-material-2" class="artisan-material">
+              <div id="artisan-mat-slot-2" class="progression-slot artisan-drop-slot"><div id="artisan-mat-art-2" class="progression-art"/></div>
+              <div class="artisan-material-info">
+                <div id="artisan-mat-name-2" class="artisan-material-name"/>
+                <div class="artisan-mat-track"><div id="artisan-mat-fill-2" class="artisan-mat-fill"/></div>
+              </div>
+            </div>
+            <div id="artisan-material-3" class="artisan-material">
+              <div id="artisan-mat-slot-3" class="progression-slot artisan-drop-slot"><div id="artisan-mat-art-3" class="progression-art"/></div>
+              <div class="artisan-material-info">
+                <div id="artisan-mat-name-3" class="artisan-material-name"/>
+                <div class="artisan-mat-track"><div id="artisan-mat-fill-3" class="artisan-mat-fill"/></div>
+              </div>
+            </div>
+            <div id="artisan-material-4" class="artisan-material">
+              <div id="artisan-mat-slot-4" class="progression-slot artisan-drop-slot"><div id="artisan-mat-art-4" class="progression-art"/></div>
+              <div class="artisan-material-info">
+                <div id="artisan-mat-name-4" class="artisan-material-name"/>
+                <div class="artisan-mat-track"><div id="artisan-mat-fill-4" class="artisan-mat-fill"/></div>
+              </div>
+            </div>
+            <div id="artisan-material-5" class="artisan-material">
+              <div id="artisan-mat-slot-5" class="progression-slot artisan-drop-slot"><div id="artisan-mat-art-5" class="progression-art"/></div>
+              <div class="artisan-material-info">
+                <div id="artisan-mat-name-5" class="artisan-material-name"/>
+                <div class="artisan-mat-track"><div id="artisan-mat-fill-5" class="artisan-mat-fill"/></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="artisan-toolbar artisan-inventory-row">
+        <div class="artisan-hint">Drag materials to their slots. Click a staged slot to clear it.</div>
+        <button id="artisan-inventory" class="progression-button"><span>Open Inventory</span></button>
+      </div>
+      <div class="artisan-actions artisan-craft-actions">
+        <div id="artisan-progress" class="progression-scroll artisan-note-scroll progression-hidden"/>
+        <button id="artisan-make" class="progression-button progression-learn disabled"><span>Begin Crafting</span></button>
+      </div>
+    </div>
+    <div id="artisan-status" class="progression-scroll artisan-note-scroll progression-hidden"/>
+  </div>
+</body>
+</rml>

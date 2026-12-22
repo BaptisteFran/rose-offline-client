@@ -1,10 +1,10 @@
 use bevy::prelude::{Resource, Transform};
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use rose_data::{
     AnimationEventFlags, CharacterMotionDatabase, ClientStrings, DataDecoder, EffectDatabase,
     ItemDatabase, JobClassDatabase, NpcDatabase, QuestDatabase, SkillDatabase, SkyboxDatabase,
-    SoundDatabase, StatusEffectDatabase, StringDatabase, ZoneList,
+    SoundDatabase, StatusEffectDatabase, StringDatabase, ZoneId, ZoneList,
 };
 use rose_file_readers::{LtbFile, StbFile, ZscFile};
 use rose_game_common::data::AbilityValueCalculator;
@@ -27,6 +27,7 @@ pub struct GameData {
     pub status_effects: Arc<StatusEffectDatabase>,
     pub string_database: Arc<StringDatabase>,
     pub zone_list: Arc<ZoneList>,
+    pub pvp_zones: HashSet<ZoneId>,
     pub ltb_event: LtbFile,
     pub zsc_event_object: ZscFile,
     pub zsc_special_object: ZscFile,

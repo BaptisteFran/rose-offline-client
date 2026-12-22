@@ -1,0 +1,50 @@
+<rml>
+<head>
+  <title>RoseBrowser Quests</title>
+  <link type="text/rcss" href="quests.rcss" />
+</head>
+<body id="quests-root" class="progression-root">
+  <div id="quests-window" class="progression-window">
+    <div class="progression-corner progression-corner-tl"/><div class="progression-corner progression-corner-tr"/>
+    <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
+    <div id="quests-titlebar" class="progression-titlebar"><span>Quests</span></div>
+    <button id="quests-close" class="progression-button progression-close" aria-label="Close Quests">
+      <span class="progression-close-face"/><span class="progression-button-label">×</span>
+    </button>
+    <div class="quests-toolbar">
+      <div id="quests-count"/>
+      <button id="quests-toggle-tracker" class="progression-button">
+        <span class="quests-check"><span class="quests-tick">✓</span></span>
+        <span class="progression-button-label">Show quest tracker</span>
+      </button>
+    </div>
+    <div id="quests-list" class="progression-well progression-scroll">
+      <div id="quests-rows"/>
+      <div id="quests-empty" class="progression-empty progression-hidden">No active quests.</div>
+    </div>
+    <div id="quests-detail" class="quests-detail progression-hidden">
+      <div id="quests-items-scroll" class="progression-well progression-scroll">
+        <div class="quests-caption">Quest Items</div>
+        <div class="quests-items">
+          <div id="quests-item-1" class="progression-slot quests-item"><div id="quests-item-1-art" class="progression-art"/></div>
+          <div id="quests-item-2" class="progression-slot quests-item"><div id="quests-item-2-art" class="progression-art"/></div>
+          <div id="quests-item-3" class="progression-slot quests-item"><div id="quests-item-3-art" class="progression-art"/></div>
+          <div id="quests-item-4" class="progression-slot quests-item"><div id="quests-item-4-art" class="progression-art"/></div>
+          <div id="quests-item-5" class="progression-slot quests-item"><div id="quests-item-5-art" class="progression-art"/></div>
+          <div id="quests-item-6" class="progression-slot quests-item"><div id="quests-item-6-art" class="progression-art"/></div>
+        </div>
+      </div>
+      <div id="quests-detail-scroll" class="progression-well progression-scroll">
+        <div id="quests-name"/>
+        <div id="quests-description"/>
+        <div id="quests-objectives-title" class="quests-caption progression-hidden">Objectives</div>
+        <div id="quests-objectives"/>
+      </div>
+    </div>
+    <div id="quests-footer" class="quests-footer progression-hidden">
+      <div id="quests-timer"/>
+      <button id="quests-abandon" class="progression-button"><span class="progression-button-label">Abandon</span></button>
+    </div>
+  </div>
+</body>
+</rml>
