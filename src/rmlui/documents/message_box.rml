@@ -11,8 +11,8 @@
     <div class="progression-corner progression-corner-bl"/><div class="progression-corner progression-corner-br"/>
     <div id="message-box-message" class="progression-well progression-scroll"/>
     <div id="message-box-actions">
-      <button id="message-box-ok" class="progression-button"><span>OK</span></button>
-      <button id="message-box-cancel" class="progression-button"><span>Cancel</span></button>
+      <button id="message-box-ok" class="progression-button"><span id="message-box-ok-label">OK</span></button>
+      <button id="message-box-cancel" class="progression-button"><span id="message-box-cancel-label">Cancel</span></button>
     </div>
   </div>
 </body>

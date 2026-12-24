@@ -12,6 +12,7 @@ pub(super) fn valid_map_coordinates(coords: [f32; 2]) -> bool {
 
 pub(super) const MAX_SPAWN_COUNT: u16 = 50;
 pub(super) const ANNOUNCEMENT_BYTES: usize = 240;
+pub(super) const SUPPORT_KICK_NAME_BYTES: usize = 240;
 // Only the implemented branches of the fork's add/set ability handlers.
 pub(super) const ADD_STATS: &[&str] = &[
     "str",
@@ -262,6 +263,7 @@ pub(super) enum Command {
     // Coordinates use /mm units, not raw world units.
     MoveMap(ZoneId, Option<[f32; 2]>),
     Player(PlayerAction, CharacterName),
+    SupportKick(String),
     SetRate(Rate, i32),
     Level(u32),
     Speed(i32),
@@ -296,6 +298,7 @@ pub(super) enum Policy {
 pub(super) struct Prepared {
     pub(super) text: String,
     pub(super) policy: Policy,
+    pub(super) kick_prompt: Option<String>,
 }
 
 fn signed(value: impl Into<i64>) -> String {
@@ -339,7 +342,15 @@ impl Command {
         )
     }
 
+    pub(super) fn support_kick(name: &str) -> Option<Self> {
+        single_line(name, SUPPORT_KICK_NAME_BYTES).then(|| Self::SupportKick(name.to_owned()))
+    }
+
     pub(super) fn prepare(self) -> Result<Prepared, &'static str> {
+        let kick_prompt = match &self {
+            Self::SupportKick(name) => Some(format!("Kick {name}?")),
+            _ => None,
+        };
         let policy = match &self {
             Self::Query(kind) => Policy::Read(Some(*kind)),
             Self::Where | Self::AbilityValues | Self::SkillSearchBuff | Self::Search(..) => {
@@ -437,6 +448,13 @@ impl Command {
                     PlayerAction::Save => format!("/save {name}"),
                 }
             }
+            Self::SupportKick(name) => {
+                if !single_line(&name, SUPPORT_KICK_NAME_BYTES) {
+                    return Err("Enter an exact character name on a single line.");
+                }
+                let name = name.replace('\'', "'\\''");
+                format!("/kick -- '{name}'")
+            }
             Self::SetRate(Rate::TownPrice, _) => {
                 return Err("Town price is read-only on this server.")
             }
@@ -508,7 +526,11 @@ impl Command {
         if text.chars().count() > 256 {
             return Err("The formatted command exceeds the game chat limit.");
         }
-        Ok(Prepared { text, policy })
+        Ok(Prepared {
+            text,
+            policy,
+            kick_prompt,
+        })
     }
 }
 
@@ -622,6 +644,9 @@ mod tests {
     fn rejects_invalid_tokens_and_controls_instead_of_falling_back() {
         for text in ["--help", "A BCD", "Rose\n/ban", "Rose|5", "'Rose'", "Renée"] {
             assert!(CharacterName::parse(text).is_none());
+        }
+        for text in ["", "   ", "Rose\n/ban", "Rose\0Other"] {
+            assert!(Command::support_kick(text).is_none());
         }
         assert!(Command::Announce("hi\0there".into()).prepare().is_err());
         assert!(Command::Announce("hey\n/where".into()).prepare().is_err());

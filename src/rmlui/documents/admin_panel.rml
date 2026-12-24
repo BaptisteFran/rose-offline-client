@@ -26,7 +26,7 @@
     <div id="admin-panel-confirmation" class="progression-scroll progression-hidden">
       <div class="admin-confirm-card">
         <div class="admin-confirm-kicker">Game state change</div>
-        <div class="admin-confirm-title">Confirm GM command</div>
+        <div id="admin-panel-confirm-title" class="admin-confirm-title">Confirm GM command</div>
         <div class="admin-note">Review the exact command before sending:</div>
         <div id="admin-panel-confirm-command"/>
         <div class="admin-actions">

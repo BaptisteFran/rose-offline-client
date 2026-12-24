@@ -71,7 +71,7 @@ fn new_windows_render_and_route_their_buttons_in_both_themes() {
 }
 
 #[test]
-fn support_map_teleport_uses_the_native_editor_in_both_themes() {
+fn support_teleport_and_kick_use_the_native_editor_in_both_themes() {
     use std::mem::take;
 
     use crate::{
@@ -169,6 +169,35 @@ fn support_map_teleport_uses_the_native_editor_in_both_themes() {
         frame(&mut host, &mut app, [egui::Event::Text("2".into())]);
         click(&mut host, &mut app, TELEPORT);
         assert!(matches!(packets.try_recv(), Ok(ClientMessage::Chat { text }) if text == "/mm 2"));
+
+        const KICK: &str = "admin-panel-support-kick";
+        click(&mut host, &mut app, KICK);
+        assert!(packets.try_recv().is_err());
+        click(&mut host, &mut app, "admin-panel-support-kick-target");
+        frame(
+            &mut host,
+            &mut app,
+            [egui::Event::Text("RoseTester".into())],
+        );
+        click(&mut host, &mut app, KICK);
+        assert!(packets.try_recv().is_err());
+        let runtime = &mut host.runtime;
+        let doc = runtime.visible_document(Kind::AdminPanel).unwrap();
+        assert_eq!(
+            runtime
+                .context
+                .inner_rml(doc, "admin-panel-confirm-title")
+                .unwrap(),
+            "Kick RoseTester?"
+        );
+        click(&mut host, &mut app, "admin-panel-cancel");
+        assert!(packets.try_recv().is_err());
+        click(&mut host, &mut app, KICK);
+        click(&mut host, &mut app, "admin-panel-confirm");
+        assert!(
+            matches!(packets.try_recv(), Ok(ClientMessage::Chat { text }) if text == "/kick -- 'RoseTester'")
+        );
+        assert!(packets.try_recv().is_err());
 
         app.world.resource_mut::<Account>().is_support = false;
         frame(&mut host, &mut app, []);

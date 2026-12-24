@@ -1,11 +1,16 @@
-use bevy::prelude::{Commands, Events, Local, ResMut};
+use bevy::prelude::{Commands, Events, Local, Res, ResMut, State};
 use bevy_egui::{egui, EguiContexts};
+use rose_game_common::messages::client::ClientMessage;
+use tokio::sync::mpsc::WeakUnboundedSender;
 
 use crate::events::MessageBoxEvent;
+use crate::resources::{AppState, WorldConnection};
 #[cfg(feature = "rmlui")]
 use crate::rmlui::RmlUiPort;
 
 use super::ui_login_system::{entry_button, entry_frame};
+
+mod patch_notice;
 
 type MessageAction = Box<dyn FnOnce(&mut Commands) + Send + Sync>;
 
@@ -16,14 +21,57 @@ struct ActiveMessageBox {
     needs_focus: bool,
     ok: Option<MessageAction>,
     cancel: Option<MessageAction>,
+    patch_version: Option<&'static str>,
 }
 
 #[derive(Default)]
 pub struct UiStateMessageBox {
     active: Vec<ActiveMessageBox>,
     next_id: u64,
+    patch_notice_connection: Option<WeakUnboundedSender<ClientMessage>>,
     #[cfg(feature = "rmlui")]
     rml_focus_ok: bool,
+}
+
+impl UiStateMessageBox {
+    fn sync_patch_notice(&mut self, in_game: bool, world: Option<&WorldConnection>) {
+        let connection = world
+            .map(|world| &world.client_message_tx)
+            .filter(|connection| !connection.is_closed());
+        if !in_game || connection.is_none() {
+            self.active
+                .retain(|message| message.patch_version.is_none());
+        }
+        let Some(connection) = connection else {
+            self.patch_notice_connection = None;
+            return;
+        };
+        let shown = self
+            .patch_notice_connection
+            .as_ref()
+            .and_then(WeakUnboundedSender::upgrade)
+            .is_some_and(|seen| seen.same_channel(connection));
+        if !in_game || shown {
+            return;
+        }
+
+        self.patch_notice_connection = Some(connection.downgrade());
+        let Some((version, notes)) = patch_notice::latest() else {
+            return;
+        };
+        if patch_notice::dismissed(version) {
+            return;
+        }
+        self.active.push(ActiveMessageBox {
+            id: egui::Id::new("rose_patch_notice"),
+            message: format!("Notice\nPatch notes · Version {version}\n\n{notes}"),
+            modal: true,
+            needs_focus: true,
+            ok: None,
+            cancel: None,
+            patch_version: Some(version),
+        });
+    }
 }
 
 fn modal_id() -> egui::Id {
@@ -39,9 +87,39 @@ impl ActiveMessageBox {
         self.cancel.is_none() || self.ok.is_some()
     }
 
+    fn has_cancel(&self) -> bool {
+        self.cancel.is_some() || self.patch_version.is_some()
+    }
+
+    fn ok_label(&self) -> &'static str {
+        if self.patch_version.is_some() {
+            "Close"
+        } else {
+            "OK"
+        }
+    }
+
+    fn cancel_label(&self) -> &'static str {
+        if self.patch_version.is_some() {
+            "Don’t show again for this update"
+        } else {
+            "Cancel"
+        }
+    }
+
     // Some(true) accepts the message; Some(false) cancels it.
     fn show(&mut self, ctx: &egui::Context, offset: f32) -> Option<bool> {
-        let width = ctx.input(|input| (input.screen_rect().width() - 40.0).clamp(96.0, 310.0));
+        let max_width = if self.patch_version.is_some() {
+            560.0
+        } else {
+            310.0
+        };
+        let width = ctx.input(|input| (input.screen_rect().width() - 40.0).clamp(96.0, max_width));
+        let escape = self.patch_version.is_some()
+            && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        if escape {
+            return Some(true);
+        }
         egui::Area::new(self.id)
             .anchor(egui::Align2::CENTER_CENTER, [offset, offset])
             .order(egui::Order::Foreground)
@@ -54,12 +132,17 @@ impl ActiveMessageBox {
                             .show(ui, |ui| ui.label(&self.message));
                         ui.separator();
 
-                        ui.horizontal(|ui| {
-                            let ok = self.has_ok().then(|| ui.add(entry_button("OK")));
-                            let cancel = self.cancel.is_some().then(|| ui.button("Cancel"));
+                        ui.horizontal_wrapped(|ui| {
+                            let ok = self.has_ok().then(|| ui.add(entry_button(self.ok_label())));
+                            let cancel = self.has_cancel().then(|| ui.button(self.cancel_label()));
 
                             if self.modal && self.needs_focus && ui.is_enabled() {
-                                if let Some(button) = cancel.as_ref().or(ok.as_ref()) {
+                                let button = if self.patch_version.is_some() {
+                                    ok.as_ref()
+                                } else {
+                                    cancel.as_ref().or(ok.as_ref())
+                                };
+                                if let Some(button) = button {
                                     button.request_focus();
                                 }
                                 self.needs_focus = false;
@@ -81,6 +164,12 @@ impl ActiveMessageBox {
     }
 
     fn close(self, accepted: bool, commands: &mut Commands) {
+        if let Some(version) = self.patch_version {
+            if !accepted {
+                patch_notice::dismiss(version);
+            }
+            return;
+        }
         if let Some(action) = if accepted { self.ok } else { self.cancel } {
             action(commands);
         }
@@ -97,20 +186,25 @@ fn rml_modal_action(
     if !ctx.input(|input| input.raw.focused) {
         return None;
     }
-    let (tab, activate) = ctx.input_mut(|input| {
+    let (tab, activate, escape) = ctx.input_mut(|input| {
         let tab = input.consume_key(egui::Modifiers::NONE, egui::Key::Tab);
         let activate = input.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
             | input.consume_key(egui::Modifiers::NONE, egui::Key::Space);
-        (tab, activate)
+        let escape = message.patch_version.is_some()
+            && input.consume_key(egui::Modifiers::NONE, egui::Key::Escape);
+        (tab, activate, escape)
     });
-    if tab && message.has_ok() && message.cancel.is_some() {
+    if escape {
+        return Some(true);
+    }
+    if tab && message.has_ok() && message.has_cancel() {
         *focus_ok = !*focus_ok;
     }
     clicks
         .iter()
         .find_map(|id| match id.as_str() {
             "message-box-ok" if message.has_ok() => Some(true),
-            "message-box-cancel" if message.cancel.is_some() => Some(false),
+            "message-box-cancel" if message.has_cancel() => Some(false),
             _ => None,
         })
         .or_else(|| activate.then_some(*focus_ok))
@@ -147,14 +241,26 @@ fn show_rml_modal(
     port.message_box_id = Some(message.id);
     port.message_box
         .set_text("message-box-message", &message.message);
-    for (id, shown, focused) in [
-        ("message-box-ok", message.has_ok(), state.rml_focus_ok),
+    port.message_box.set_class(
+        "message-box-window",
+        "message-box-notice",
+        message.patch_version.is_some(),
+    );
+    for (id, label, shown, focused) in [
+        (
+            "message-box-ok",
+            message.ok_label(),
+            message.has_ok(),
+            state.rml_focus_ok,
+        ),
         (
             "message-box-cancel",
-            message.cancel.is_some(),
+            message.cancel_label(),
+            message.has_cancel(),
             !state.rml_focus_ok,
         ),
     ] {
+        port.message_box.set_text(format!("{id}-label"), label);
         port.message_box.set_class(id, "message-box-hidden", !shown);
         port.message_box
             .set_class(id, "message-box-focused", focused);
@@ -166,8 +272,18 @@ pub fn ui_message_box_system(
     mut ui_state: Local<UiStateMessageBox>,
     mut egui_context: EguiContexts,
     mut message_box_events: ResMut<Events<MessageBoxEvent>>,
+    scene: Option<Res<State<AppState>>>,
+    world: Option<Res<WorldConnection>>,
     #[cfg(feature = "rmlui")] mut port: Option<ResMut<RmlUiPort>>,
 ) {
+    let had_patch = ui_state
+        .active
+        .iter()
+        .any(|message| message.patch_version.is_some());
+    let in_game = scene
+        .as_ref()
+        .is_some_and(|scene| *scene.get() == AppState::Game);
+    ui_state.sync_patch_notice(in_game, world.as_deref());
     for event in message_box_events.drain() {
         let MessageBoxEvent::Show {
             message,
@@ -184,6 +300,7 @@ pub fn ui_message_box_system(
             needs_focus: true,
             ok,
             cancel,
+            patch_version: None,
         });
     }
 
@@ -205,6 +322,11 @@ pub fn ui_message_box_system(
         port.message_box.take_clicks();
     }
     if ui_state.active.is_empty() {
+        if had_patch {
+            egui_context
+                .ctx_mut()
+                .data_mut(|data| data.insert_temp(modal_id(), false));
+        }
         return;
     }
 
@@ -307,6 +429,7 @@ mod tests {
             needs_focus: true,
             ok: None,
             cancel: None,
+            patch_version: None,
         };
         let mut action = None;
         for events in [
@@ -330,5 +453,34 @@ mod tests {
             );
         }
         assert_eq!(action, Some(true));
+    }
+
+    #[test]
+    fn patch_notice_escape_is_consumed_and_defaults_to_close() {
+        let ctx = egui::Context::default();
+        let mut message = ActiveMessageBox {
+            id: egui::Id::new("test_notice"),
+            message: "Patch notes".into(),
+            modal: true,
+            needs_focus: true,
+            ok: None,
+            cancel: None,
+            patch_version: Some("test-version"),
+        };
+        let _ = ctx.run(
+            egui::RawInput {
+                events: vec![egui::Event::Key {
+                    key: egui::Key::Escape,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+                ..Default::default()
+            },
+            |ctx| {
+                assert_eq!(message.show(ctx, 0.0), Some(true));
+                assert!(!ctx.input(|input| input.key_pressed(egui::Key::Escape)));
+            },
+        );
     }
 }

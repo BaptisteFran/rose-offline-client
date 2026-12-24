@@ -1,7 +1,11 @@
 use bevy::{ecs::system::SystemState, prelude::World};
 use tokio::sync::mpsc::{self, error::TryRecvError, UnboundedReceiver};
 
-use super::{command::QueryKind, replies::Players, *};
+use super::{
+    command::{CharacterName, PlayerAction, QueryKind},
+    replies::Players,
+    *,
+};
 
 fn account(is_admin: bool) -> Account {
     Account {
@@ -86,7 +90,7 @@ fn menu_requires_authenticated_staff_in_game_with_a_live_sender() {
 }
 
 #[test]
-fn support_panel_only_sends_its_own_map_teleport() {
+fn support_panel_sends_teleport_immediately_and_requires_confirmation_for_kick() {
     let (mut world, mut rx) = game(false);
     world.resource_mut::<Account>().is_support = true;
     open(&mut world);
@@ -96,6 +100,11 @@ fn support_panel_only_sends_its_own_map_teleport() {
         Intent::Request(Command::Query(QueryKind::Players)),
     );
     intent(&mut world, Intent::Request(Command::SaveAll));
+    let target = CharacterName::parse("RoseTester").unwrap();
+    intent(
+        &mut world,
+        Intent::Request(Command::Player(PlayerAction::Ban(1), target.clone())),
+    );
     assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)));
     assert!(world.resource::<AdminPanel>().confirmation.is_none());
 
@@ -104,8 +113,28 @@ fn support_panel_only_sends_its_own_map_teleport() {
     assert!(matches!(rx.try_recv(), Ok(ClientMessage::Chat { text }) if text == "/mm 2"));
     assert!(world.resource::<AdminPanel>().confirmation.is_none());
 
+    let kick = || Intent::Request(Command::support_kick("D'Arcy Rose").unwrap());
+    intent(&mut world, kick());
+    assert_eq!(
+        world.resource::<AdminPanel>().confirmation_title(),
+        "Kick D'Arcy Rose?"
+    );
+    assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)));
+    intent(&mut world, Intent::Cancel);
+    intent(&mut world, Intent::Confirm);
+    assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)));
+
+    intent(&mut world, kick());
+    intent(&mut world, Intent::Confirm);
+    intent(&mut world, Intent::Confirm);
+    assert!(
+        matches!(rx.try_recv(), Ok(ClientMessage::Chat { text }) if text == r"/kick -- 'D'\''Arcy Rose'")
+    );
+    assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)));
+
+    intent(&mut world, kick());
     world.resource_mut::<Account>().is_support = false;
-    intent(&mut world, Intent::Request(Command::MoveMap(zone, None)));
+    intent(&mut world, Intent::Confirm);
     assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)));
     assert!(!world.resource::<AdminPanel>().open);
 }
@@ -238,6 +267,7 @@ fn scheduled_panel_and_menu_stop_rendering_as_soon_as_rights_are_lost() {
     let output = frame(&mut app);
     assert!(shows(&output, "Support Panel"));
     assert!(shows(&output, "Teleport to map"));
+    assert!(shows(&output, "Kick player"));
     assert!(!shows(&output, "Admin"));
     assert!(!shows(&output, "Rates"));
 }

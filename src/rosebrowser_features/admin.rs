@@ -167,6 +167,13 @@ impl AdminPanel {
         }
     }
 
+    fn confirmation_title(&self) -> &str {
+        self.confirmation
+            .as_ref()
+            .and_then(|prepared| prepared.kick_prompt.as_deref())
+            .unwrap_or("Confirm GM command")
+    }
+
     fn close(&mut self) {
         self.open = false;
         self.window_generation = self.window_generation.wrapping_add(1);
@@ -213,15 +220,16 @@ impl AdminPanel {
         };
         let prepared = match intent {
             Intent::Request(command) if self.confirmation.is_none() => {
-                // The Support Panel only exposes its self-teleport, not the GM tools.
-                if active.mode == PanelMode::Support && !matches!(command, Command::MoveMap(..)) {
+                let support_teleport =
+                    active.mode == PanelMode::Support && matches!(command, Command::MoveMap(..));
+                if active.mode == PanelMode::Support
+                    && !support_teleport
+                    && !matches!(command, Command::SupportKick(_))
+                {
                     return;
                 }
                 match command.prepare() {
-                    Ok(prepared)
-                        if prepared.policy == Policy::Confirm
-                            && active.mode == PanelMode::Admin =>
-                    {
+                    Ok(prepared) if prepared.policy == Policy::Confirm && !support_teleport => {
                         self.feedback = None;
                         self.confirmation = Some(prepared);
                         #[cfg(feature = "rmlui")]
@@ -428,7 +436,7 @@ fn ui_system(
         .vscroll(true)
         .show(&ctx, |ui| {
             if let Some(prepared) = &panel.confirmation {
-                ui.heading("Confirm GM command");
+                ui.heading(panel.confirmation_title());
                 ui.label("This changes game state. Review the exact command before sending:");
                 ui.monospace(&prepared.text);
                 return ui

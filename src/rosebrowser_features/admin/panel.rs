@@ -12,6 +12,7 @@ use super::{
     command::{
         stat_range, valid_map_coordinates, CharacterName, ClanOp, Command, DamageKind, Fairy,
         PlayerAction, QueryKind, Rate, ADD_STATS, ANNOUNCEMENT_BYTES, BUILDS, SET_STATS,
+        SUPPORT_KICK_NAME_BYTES,
     },
     form::{Form, Group},
     replies::Replies,
@@ -49,6 +50,7 @@ pub(super) struct View {
     rates: RateForm,
     commands: CommandForm,
     support_teleport: SupportTeleportForm,
+    support_kick_target: String,
 }
 
 pub(super) struct GameCatalogs<'a> {
@@ -60,7 +62,24 @@ pub(super) struct GameCatalogs<'a> {
 
 impl View {
     pub(super) fn draw_support(&mut self, form: &mut impl Form) -> Option<Command> {
-        self.support_teleport.draw(form)
+        form.group(Group::Details, |form| {
+            let teleport = self.support_teleport.draw(form);
+
+            form.title("Players");
+            form.labeled_text(
+                "support-kick-target",
+                "Exact character name",
+                &mut self.support_kick_target,
+                SUPPORT_KICK_NAME_BYTES,
+            );
+            let kick = Command::support_kick(&self.support_kick_target);
+            let kick = if form.button("support-kick", "Kick player", kick.is_some()) {
+                kick
+            } else {
+                None
+            };
+            teleport.or(kick)
+        })
     }
 
     pub(super) fn draw(
@@ -125,19 +144,17 @@ impl SupportTeleportForm {
     }
 
     fn draw(&mut self, form: &mut impl Form) -> Option<Command> {
-        form.group(Group::Details, |form| {
-            form.title("My character");
-            form.labeled_text("support-zone", "Zone ID", &mut self.zone, 32);
-            form.labeled_text("support-map-x", "X (optional)", &mut self.x, 32);
-            form.labeled_text("support-map-y", "Y (optional)", &mut self.y, 32);
-            form.note("Leave X and Y blank to use the map start.");
-            let command = self.command();
-            if form.button("support-teleport-map", "Teleport to map", command.is_some()) {
-                command
-            } else {
-                None
-            }
-        })
+        form.title("My character");
+        form.labeled_text("support-zone", "Zone ID", &mut self.zone, 32);
+        form.labeled_text("support-map-x", "X (optional)", &mut self.x, 32);
+        form.labeled_text("support-map-y", "Y (optional)", &mut self.y, 32);
+        form.note("Leave X and Y blank to use the map start.");
+        let command = self.command();
+        if form.button("support-teleport-map", "Teleport to map", command.is_some()) {
+            command
+        } else {
+            None
+        }
     }
 }
 

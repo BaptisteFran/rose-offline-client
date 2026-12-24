@@ -157,6 +157,7 @@ impl Inputs<'_> {
         let mut layout_changed = false;
         if state.confirmation.is_none() {
             let can_edit = was_visible && !blocked && state.rml.presented == Some(frame);
+            let support = state.is_support();
             let mut form = RmlForm::new(
                 &ctx,
                 ui,
@@ -167,7 +168,7 @@ impl Inputs<'_> {
                 click,
                 map_pixel,
             );
-            let command = if frame.surface == Surface::Support {
+            let command = if support {
                 state.view.draw_support(&mut form)
             } else if let Some(catalogs) = catalogs {
                 state
@@ -235,10 +236,10 @@ impl Frame {
     fn new(state: &AdminPanel, catalogs: bool) -> Self {
         Self {
             generation: state.window_generation,
-            surface: if state.is_support() {
-                Surface::Support
-            } else if state.confirmation.is_some() {
+            surface: if state.confirmation.is_some() {
                 Surface::Confirm
+            } else if state.is_support() {
+                Surface::Support
             } else {
                 Surface::Browse(state.view.tab, catalogs)
             },
@@ -354,6 +355,7 @@ fn render_shell(state: &AdminPanel, ui: &mut Panel) {
     let confirming = state.confirmation.is_some();
     hidden(ui, BROWSE, confirming);
     hidden(ui, CONFIRMATION, !confirming);
+    ui.set_text("admin-panel-confirm-title", state.confirmation_title());
     ui.set_text(
         COMMAND,
         state
