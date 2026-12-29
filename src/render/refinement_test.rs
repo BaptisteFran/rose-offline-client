@@ -185,7 +185,7 @@ fn refinement_gpu() {
         .resource_mut::<Assets<ObjectMaterial>>()
         .add(ObjectMaterial {
             base_texture: Some(tex),
-            glow: Some(ObjectMaterialGlow::Texture(Vec3::new(1.0, 0.5, 0.0))),
+            glow: Some(ObjectMaterialGlow::Texture(Vec3::new(0.5, 0.25, 0.0))),
             ..default()
         });
     let part = app
@@ -198,9 +198,9 @@ fn refinement_gpu() {
         ))
         .id();
 
-    // At the +9 peak, 100 + 100 * (1, 0.5, 0) * 8 * 15 / 255 * 1.30 * 2.01
-    // stays below saturation on every channel.
-    let lit = [223, 161, 100];
+    // 100 + 100 * (0.5, 0.25, 0) * 8 * 15 / 255 * 1.30 * 3 stays below
+    // saturation on every channel.
+    let lit = [192, 146, 100];
     let plain = [100; 3];
     expect_pixel(&mut app, &image, lit);
     app.world.entity_mut(part).remove::<RefinedPart>();
@@ -208,12 +208,11 @@ fn refinement_gpu() {
     app.world.entity_mut(part).insert(RefinedPart);
     expect_pixel(&mut app, &image, lit);
 
-    // The first exterior pixel saturates in red and green at gain 5.62.
-    // Probe the next pixels too: the second blends the core [8, 4, 0] with
-    // the aura, while the third only receives [23.25, 11.75, 0] from the aura.
+    // Outside the silhouette the halo fades without saturating. Expected values
+    // come from a separate CPU model of the web passes for this same edge.
     app.world.get_mut::<Transform>(part).unwrap().translation.x = -0.5;
-    expect_pixel(&mut app, &image, [255, 255, 0]);
-    for (x, expected) in [(1, [255, 131, 0]), (2, [131, 66, 0])] {
+    expect_pixel(&mut app, &image, [51, 25, 0]);
+    for (x, expected) in [(1, [21, 10, 0]), (2, [8, 4, 0]), (3, [4, 2, 0])] {
         let actual = pixel_at_offset(&app, &image, x);
         assert!(
             actual
@@ -232,7 +231,7 @@ fn refinement_gpu() {
         .resource_mut::<Assets<ObjectMaterial>>()
         .get_mut(&mat)
         .unwrap()
-        .glow = Some(ObjectMaterialGlow::Refinement(Vec3::new(1.0, 0.5, 0.0), 9));
+        .glow = Some(ObjectMaterialGlow::Refinement(Vec3::new(0.5, 0.25, 0.0), 9));
     app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_millis(100),
     ));
@@ -251,7 +250,7 @@ fn refinement_gpu() {
         .resource_mut::<Assets<ObjectMaterial>>()
         .get_mut(&mat)
         .unwrap()
-        .glow = Some(ObjectMaterialGlow::Texture(Vec3::new(1.0, 0.5, 0.0)));
+        .glow = Some(ObjectMaterialGlow::Texture(Vec3::new(0.5, 0.25, 0.0)));
     expect_pixel(&mut app, &image, lit);
 
     // A non-refined piece in front must occlude the refinement mask.

@@ -166,7 +166,8 @@ const POST_SHADER: HandleUntyped =
     HandleUntyped::weak_from_u64(Shader::TYPE_UUID, 0x7d1268ed64a69983);
 const WORLD_EFFECTS: &str = "rose_world_graphics_effects";
 const BLOOM_MIPS: usize = 5;
-const REFINE_MAP_SIZE: u32 = 256; // SCRIPTS/INIT.LUA setGlowmapSize
+// Finer than SCRIPTS/INIT.LUA setGlowmapSize(256), which still sets the radius.
+const REFINE_HALO_SIZE: UVec2 = UVec2::new(1024, 512);
 const FXAA_MAX_PIXEL_RATIO: f64 = 1.5;
 
 pub(crate) fn install(app: &mut App) {
@@ -430,6 +431,7 @@ fn configure_world_view(
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 enum Pass {
+    PrefilterRefinement,
     BlurRefinement,
     CompositeRefinement,
     ExtractBloom,
@@ -444,6 +446,7 @@ enum Pass {
 impl Pass {
     fn entry_point(self) -> &'static str {
         match self {
+            Self::PrefilterRefinement => "refine_prefilter",
             Self::BlurRefinement => "refine_blur",
             Self::CompositeRefinement => "refine_composite",
             Self::ExtractBloom => "bloom_extract",
@@ -458,7 +461,8 @@ impl Pass {
 
     fn shader(self) -> HandleUntyped {
         match self {
-            Self::BlurRefinement
+            Self::PrefilterRefinement
+            | Self::BlurRefinement
             | Self::CompositeRefinement
             | Self::ExtractBloom
             | Self::BlurHorizontal
@@ -475,7 +479,11 @@ impl Pass {
             | Self::BlurVertical
             | Self::CompositeBloom => 12,
             Self::CelShade => 20,
-            Self::BlurRefinement | Self::CompositeRefinement | Self::Fxaa | Self::Resolve => 0,
+            Self::PrefilterRefinement
+            | Self::BlurRefinement
+            | Self::CompositeRefinement
+            | Self::Fxaa
+            | Self::Resolve => 0,
         }
     }
 }
@@ -642,9 +650,11 @@ struct QueuedEffects {
 struct QueuedRefinement {
     phase: RenderPhase<Opaque3d>,
     mask: TextureView,
+    filtered: TextureView,
     blurred: TextureView,
     aura_scratch: TextureView,
     aura: TextureView,
+    prefilter: CachedRenderPipelineId,
     blur: CachedRenderPipelineId,
     horizontal: CachedRenderPipelineId,
     vertical: CachedRenderPipelineId,
@@ -728,17 +738,15 @@ fn queue_world_effects(
             let phase = refinements.queue(&cache, extracted, visible);
             if !phase.items.is_empty() {
                 let raw_rgb = TextureFormat::Rgba8Unorm;
-                let aura_size = UVec2::splat(REFINE_MAP_SIZE / 2);
+                let aura_size = REFINE_HALO_SIZE / 2;
                 effects.refinement = Some(QueuedRefinement {
                     phase,
                     mask: make_texture(extracted.viewport.zw(), raw_rgb, "refinement mask"),
-                    blurred: make_texture(
-                        UVec2::splat(REFINE_MAP_SIZE),
-                        raw_rgb,
-                        "refinement glow",
-                    ),
+                    filtered: make_texture(REFINE_HALO_SIZE, raw_rgb, "refinement filtered mask"),
+                    blurred: make_texture(REFINE_HALO_SIZE, raw_rgb, "refinement glow"),
                     aura_scratch: make_texture(aura_size, raw_rgb, "refinement aura scratch"),
                     aura: make_texture(aura_size, raw_rgb, "refinement aura"),
+                    prefilter: specialize(Pass::PrefilterRefinement, raw_rgb, None),
                     blur: specialize(Pass::BlurRefinement, raw_rgb, None),
                     horizontal: specialize(Pass::BlurHorizontal, raw_rgb, None),
                     vertical: specialize(Pass::BlurVertical, raw_rgb, None),
@@ -894,7 +902,14 @@ impl ViewNode for WorldEffectsNode {
             }
         }
         if let Some(refinement) = &effects.refinement {
-            if let (Some(blur), Some(horizontal), Some(vertical), Some(composite)) = (
+            if let (
+                Some(prefilter),
+                Some(blur),
+                Some(horizontal),
+                Some(vertical),
+                Some(composite),
+            ) = (
+                cache.get_render_pipeline(refinement.prefilter),
                 cache.get_render_pipeline(refinement.blur),
                 cache.get_render_pipeline(refinement.horizontal),
                 cache.get_render_pipeline(refinement.vertical),
@@ -916,10 +931,18 @@ impl ViewNode for WorldEffectsNode {
                 }
                 graphics.draw(
                     context,
+                    prefilter,
+                    Pass::PrefilterRefinement,
+                    overwrite(&refinement.filtered),
+                    &[&refinement.mask],
+                    &[],
+                );
+                graphics.draw(
+                    context,
                     blur,
                     Pass::BlurRefinement,
                     overwrite(&refinement.blurred),
-                    &[&refinement.mask],
+                    &[&refinement.filtered],
                     &[],
                 );
                 graphics.draw(
@@ -928,8 +951,9 @@ impl ViewNode for WorldEffectsNode {
                     Pass::BlurHorizontal,
                     overwrite(&refinement.aura_scratch),
                     &[&refinement.blurred],
-                    // This pass also downsamples. Space taps in source texels.
-                    &[0.0, 0.72, 0.0],
+                    // 0.72 and 1.10 texels of a 128x128 map, as on the web, in
+                    // texels of this 512x256 one.
+                    &[0.0, 0.72 * 4.0, 0.0],
                 );
                 graphics.draw(
                     context,
@@ -937,7 +961,7 @@ impl ViewNode for WorldEffectsNode {
                     Pass::BlurVertical,
                     overwrite(&refinement.aura),
                     &[&refinement.aura_scratch],
-                    &[0.0, 1.10, 0.0],
+                    &[0.0, 1.10 * 2.0, 0.0],
                 );
                 graphics.draw(
                     context,
