@@ -2,7 +2,7 @@ use arrayvec::ArrayVec;
 use bevy::{
     core_pipeline::{
         bloom::BloomSettings,
-        core_3d::{graph::node, Camera3d, CORE_3D},
+        core_3d::{graph::node, Camera3d, Opaque3d, CORE_3D},
         fullscreen_vertex_shader::fullscreen_shader_vertex_state,
         upscaling::{UpscalingNode, ViewUpscalingPipeline},
     },
@@ -22,17 +22,20 @@ use bevy::{
         render_graph::{
             NodeRunError, RenderGraph, RenderGraphApp, RenderGraphContext, ViewNode, ViewNodeRunner,
         },
+        render_phase::RenderPhase,
         render_resource::*,
         renderer::{RenderContext, RenderDevice},
         texture::TextureCache,
-        view::{ExtractedView, ViewDepthTexture, ViewTarget},
+        view::{ExtractedView, ViewDepthTexture, ViewTarget, VisibleEntities},
         Extract, ExtractSchedule, Render, RenderApp, RenderSet,
     },
     window::{PrimaryWindow, Window},
 };
 use serde::{Deserialize, Serialize};
 
-use super::{shader_assets::register_shader, world_ui::ExtractedWorldUi};
+use super::{
+    object_material::RefinementMeshes, shader_assets::register_shader, world_ui::ExtractedWorldUi,
+};
 use crate::{animation::RoseAnimationSystem, resources::AppState, Config};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -163,6 +166,7 @@ const POST_SHADER: HandleUntyped =
     HandleUntyped::weak_from_u64(Shader::TYPE_UUID, 0x7d1268ed64a69983);
 const WORLD_EFFECTS: &str = "rose_world_graphics_effects";
 const BLOOM_MIPS: usize = 5;
+const REFINE_MAP_SIZE: u32 = 256; // SCRIPTS/INIT.LUA setGlowmapSize
 const FXAA_MAX_PIXEL_RATIO: f64 = 1.5;
 
 pub(crate) fn install(app: &mut App) {
@@ -426,6 +430,8 @@ fn configure_world_view(
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 enum Pass {
+    BlurRefinement,
+    CompositeRefinement,
     ExtractBloom,
     BlurHorizontal,
     BlurVertical,
@@ -438,6 +444,8 @@ enum Pass {
 impl Pass {
     fn entry_point(self) -> &'static str {
         match self {
+            Self::BlurRefinement => "refine_blur",
+            Self::CompositeRefinement => "refine_composite",
             Self::ExtractBloom => "bloom_extract",
             Self::BlurHorizontal => "bloom_horizontal",
             Self::BlurVertical => "bloom_vertical",
@@ -450,7 +458,9 @@ impl Pass {
 
     fn shader(self) -> HandleUntyped {
         match self {
-            Self::ExtractBloom
+            Self::BlurRefinement
+            | Self::CompositeRefinement
+            | Self::ExtractBloom
             | Self::BlurHorizontal
             | Self::BlurVertical
             | Self::CompositeBloom => BLOOM_SHADER,
@@ -465,7 +475,7 @@ impl Pass {
             | Self::BlurVertical
             | Self::CompositeBloom => 12,
             Self::CelShade => 20,
-            Self::Fxaa | Self::Resolve => 0,
+            Self::BlurRefinement | Self::CompositeRefinement | Self::Fxaa | Self::Resolve => 0,
         }
     }
 }
@@ -619,10 +629,19 @@ impl GraphicsPipeline {
 
 #[derive(Component, Default)]
 struct QueuedEffects {
+    refinement: Option<QueuedRefinement>,
     bloom: Option<QueuedBloom>,
     cel: Option<(CachedRenderPipelineId, [f32; 5])>,
     fxaa: Option<CachedRenderPipelineId>,
     resolve: Option<CachedRenderPipelineId>,
+}
+
+struct QueuedRefinement {
+    phase: RenderPhase<Opaque3d>,
+    mask: TextureView,
+    blurred: TextureView,
+    blur: CachedRenderPipelineId,
+    composite: CachedRenderPipelineId,
 }
 
 struct QueuedBloom {
@@ -656,6 +675,7 @@ const ADDITIVE_BLOOM: BlendState = BlendState {
 
 fn queue_world_effects(
     mut commands: Commands,
+    mut refinements: RefinementMeshes,
     mut specialized: ResMut<SpecializedRenderPipelines<GraphicsPipeline>>,
     mut textures: ResMut<TextureCache>,
     pipeline: Res<GraphicsPipeline>,
@@ -663,44 +683,70 @@ fn queue_world_effects(
     device: Res<RenderDevice>,
     views: Query<(
         Entity,
-        &WorldGraphicsView,
+        Option<&WorldGraphicsView>,
+        &VisibleEntities,
         &ExtractedCamera,
         &ExtractedView,
         &ViewTarget,
         &ViewDepthTexture,
     )>,
 ) {
-    for (entity, view, camera, extracted, target, depth) in &views {
-        let options = view.options;
+    for (entity, view, visible, camera, extracted, target, depth) in &views {
         let format = target.main_texture_format();
         let mut specialize =
             |pass, format, blend| specialized.specialize(&cache, &pipeline, (pass, format, blend));
         let mut effects = QueuedEffects::default();
+        let mut make_texture = |size: UVec2, format, label| {
+            textures
+                .get(
+                    &device,
+                    TextureDescriptor {
+                        label: Some(label),
+                        size: Extent3d {
+                            width: size.x,
+                            height: size.y,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: TextureDimension::D2,
+                        format,
+                        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    },
+                )
+                .default_view
+        };
+        if depth.texture.sample_count() == 1 && camera.viewport.is_none() {
+            let phase = refinements.queue(&cache, extracted, visible);
+            if !phase.items.is_empty() {
+                let raw_rgb = TextureFormat::Rgba8Unorm;
+                effects.refinement = Some(QueuedRefinement {
+                    phase,
+                    mask: make_texture(extracted.viewport.zw(), raw_rgb, "refinement mask"),
+                    blurred: make_texture(
+                        UVec2::splat(REFINE_MAP_SIZE),
+                        raw_rgb,
+                        "refinement glow",
+                    ),
+                    blur: specialize(Pass::BlurRefinement, raw_rgb, None),
+                    composite: specialize(Pass::CompositeRefinement, format, Some(ADDITIVE_BLOOM)),
+                });
+            }
+        }
+        // The dressing room uses an image camera. It shares equipment glow,
+        // while scene bloom, scaling and antialiasing belong to the world.
+        let Some(view) = view else {
+            if effects.refinement.is_some() {
+                commands.entity(entity).insert(effects);
+            }
+            continue;
+        };
+        let options = view.options;
         if options.bloom_enabled && view.bloom_gain > 0.0 {
             let mut parameters = options.bloom_level.parameters();
             parameters[0] *= view.bloom_gain;
-            let mut make_texture = |size: UVec2| {
-                textures
-                    .get(
-                        &device,
-                        TextureDescriptor {
-                            label: Some("graphics bloom target"),
-                            size: Extent3d {
-                                width: size.x,
-                                height: size.y,
-                                depth_or_array_layers: 1,
-                            },
-                            mip_level_count: 1,
-                            sample_count: 1,
-                            dimension: TextureDimension::D2,
-                            format,
-                            usage: TextureUsages::RENDER_ATTACHMENT
-                                | TextureUsages::TEXTURE_BINDING,
-                            view_formats: &[],
-                        },
-                    )
-                    .default_view
-            };
+            let mut make_texture = |size| make_texture(size, format, "graphics bloom target");
             let sizes = bloom_sizes(extracted.viewport.zw());
             effects.bloom = Some(QueuedBloom {
                 pipelines: [
@@ -767,7 +813,7 @@ impl ViewNode for WorldEffectsNode {
 
     fn run(
         &self,
-        _graph: &mut RenderGraphContext,
+        graph: &mut RenderGraphContext,
         context: &mut RenderContext,
         (target, depth, effects): QueryItem<Self::ViewQuery>,
         world: &World,
@@ -832,6 +878,46 @@ impl ViewNode for WorldEffectsNode {
                     overwrite(write.destination),
                     &[write.source, &depth.view],
                     params,
+                );
+            }
+        }
+        if let Some(refinement) = &effects.refinement {
+            if let (Some(blur), Some(composite)) = (
+                cache.get_render_pipeline(refinement.blur),
+                cache.get_render_pipeline(refinement.composite),
+            ) {
+                {
+                    let mut pass = context.begin_tracked_render_pass(RenderPassDescriptor {
+                        label: Some("equipment refinement"),
+                        color_attachments: &[Some(overwrite(&refinement.mask))],
+                        depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                            view: &depth.view,
+                            depth_ops: None,
+                            stencil_ops: None,
+                        }),
+                    });
+                    refinement
+                        .phase
+                        .render(&mut pass, world, graph.view_entity());
+                }
+                graphics.draw(
+                    context,
+                    blur,
+                    Pass::BlurRefinement,
+                    overwrite(&refinement.blurred),
+                    &[&refinement.mask],
+                    &[],
+                );
+                graphics.draw(
+                    context,
+                    composite,
+                    Pass::CompositeRefinement,
+                    target.get_unsampled_color_attachment(Operations {
+                        load: LoadOp::Load,
+                        store: true,
+                    }),
+                    &[&refinement.blurred],
+                    &[],
                 );
             }
         }

@@ -102,6 +102,8 @@ struct StaticMeshMaterialData {
     alpha_value: f32,
     lightmap_uv_offset: vec2<f32>,
     lightmap_uv_scale: f32,
+    opacity: f32,
+    refine_colour: vec3<f32>,
 };
 
 const OBJECT_MATERIAL_FLAGS_ALPHA_MODE_OPAQUE: u32              = 1u;
@@ -138,6 +140,32 @@ fn fragment(in: FragmentInput) {
 
 #else // ifdef DEPTH_PREPASS
 
+fn surface_alpha(texel: f32) -> f32 {
+    if ((material.flags & OBJECT_MATERIAL_FLAGS_HAS_ALPHA_VALUE) != 0u) {
+        return material.alpha_value;
+    }
+    if ((material.flags & OBJECT_MATERIAL_FLAGS_ALPHA_MODE_OPAQUE) != 0u) {
+        return 1.0;
+    }
+    if ((material.flags & OBJECT_MATERIAL_FLAGS_ALPHA_MODE_MASK) != 0u) {
+        if (texel < material.alpha_cutoff) {
+            discard;
+        }
+        return 1.0;
+    }
+    return texel;
+}
+
+// ZZ_GLOW_TEXTURE uses the diffuse map alone, without zone light or specular.
+@fragment
+fn refine_mask(in: FragmentInput) -> @location(0) vec4<f32> {
+    let texel = textureSample(base_texture, base_sampler, in.uv);
+    if (material.opacity < 1.0) {
+        discard; // A disguised ally's translucent equipment must never glow.
+    }
+    return vec4<f32>(texel.rgb * material.refine_colour, surface_alpha(texel.a));
+}
+
 @fragment
 fn fragment(in: FragmentInput) -> @location(0) vec4<f32> {
     var output_color: vec4<f32> = textureSample(base_texture, base_sampler, in.uv);
@@ -163,22 +191,7 @@ fn fragment(in: FragmentInput) -> @location(0) vec4<f32> {
         output_color = vec4<f32>(output_color.rgb + output_color.a * textureSample(specular_texture, specular_sampler, R.xy * 0.5 + vec2<f32>(0.5, 0.5)).rgb, output_color.a);
     }
 
-    if ((material.flags & OBJECT_MATERIAL_FLAGS_HAS_ALPHA_VALUE) != 0u) {
-        output_color.a = material.alpha_value;
-    } else if ((material.flags & OBJECT_MATERIAL_FLAGS_ALPHA_MODE_OPAQUE) != 0u) {
-        // NOTE: If rendering as opaque, alpha should be ignored so set to 1.0
-        output_color.a = 1.0;
-    } else if ((material.flags & OBJECT_MATERIAL_FLAGS_ALPHA_MODE_MASK) != 0u) {
-        if (output_color.a >= material.alpha_cutoff) {
-            // NOTE: If rendering as masked alpha and >= the cutoff, render as fully opaque
-            output_color.a = 1.0;
-        } else {
-            // NOTE: output_color.a < material.alpha_cutoff should not is not rendered
-            // NOTE: This and any other discards mean that early-z testing cannot be done!
-            discard;
-        }
-    }
-
+    output_color.a = surface_alpha(output_color.a) * material.opacity;
     return apply_zone_lighting(in.world_position, in.world_normal, output_color, view_z);
 }
 

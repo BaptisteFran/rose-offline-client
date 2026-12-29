@@ -1,8 +1,10 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use async_trait::async_trait;
 use num_traits::FromPrimitive;
 
 use crate::{
-    protocol::{ProtocolClient, ProtocolClientError},
+    protocol::{AuditedConnection, ProtocolClient, ProtocolClientError},
     rosebrowser_features,
 };
 use rose_data::{QuestTriggerHash, SkillId};
@@ -16,7 +18,7 @@ use rose_game_common::{
         },
     },
 };
-use rose_network_common::{Connection, Packet, PacketCodec};
+use rose_network_common::{Packet, PacketCodec};
 use rose_network_irose::{
     game_client_packets::{
         PacketClientAttack, PacketClientBankMoveItem, PacketClientBankOpen,
@@ -66,6 +68,10 @@ use rose_network_irose::{
         PacketServerUpdateVehiclePart, PacketServerUpdateXpStamina, PacketServerUseEmote,
         PacketServerUseItem, PacketServerWhisper, ServerPackets,
     },
+    player_audit_packets::{
+        PacketClientPlayerAudit, PacketServerPlayerAuditEnabled, PlayerAuditPlatform,
+        PLAYER_AUDIT_OPCODE,
+    },
     ClientPacketCodec, IROSE_112_TABLE,
 };
 
@@ -74,6 +80,7 @@ pub struct GameClient {
     client_message_rx: tokio::sync::mpsc::UnboundedReceiver<ClientMessage>,
     server_message_tx: crossbeam_channel::Sender<ServerMessage>,
     packet_codec: Box<dyn PacketCodec + Send + Sync>,
+    player_audit_enabled: AtomicBool,
 }
 
 impl GameClient {
@@ -88,10 +95,18 @@ impl GameClient {
             client_message_rx,
             server_message_tx,
             packet_codec: Box::new(ClientPacketCodec::init(&IROSE_112_TABLE, packet_codec_seed)),
+            player_audit_enabled: AtomicBool::new(false),
         }
     }
 
     async fn handle_packet(&self, packet: &Packet) -> Result<(), anyhow::Error> {
+        if packet.command == PLAYER_AUDIT_OPCODE {
+            if PacketServerPlayerAuditEnabled::try_from(packet).is_ok() {
+                self.player_audit_enabled.store(true, Ordering::Relaxed);
+            }
+            return Ok(());
+        }
+
         if let Some(message) = rosebrowser_features::decode_server(packet)? {
             self.server_message_tx.send(message).ok();
             return Ok(());
@@ -1176,7 +1191,7 @@ impl GameClient {
 
     async fn handle_client_message(
         &self,
-        connection: &mut Connection<'_>,
+        connection: &mut AuditedConnection<'_>,
         message: ClientMessage,
     ) -> Result<(), anyhow::Error> {
         if let Some(packet) = rosebrowser_features::encode_client(&message) {
@@ -1205,8 +1220,21 @@ impl GameClient {
                         weight_rate: 0,
                         z: 0,
                         effective_stats: true,
+                        supports_player_audit: true,
                     }))
                     .await?
+            }
+            ClientMessage::PlayerAudit { actions } => {
+                if self.player_audit_enabled.load(Ordering::Relaxed) {
+                    if let Ok(packet) = Packet::try_from(&PacketClientPlayerAudit {
+                        platform: PlayerAuditPlatform::Native,
+                        actions,
+                    }) {
+                        connection.write_sensitive_packet(packet).await?;
+                    } else {
+                        log::warn!(target: "player_audit", "Invalid native player action batch");
+                    }
+                }
             }
             ClientMessage::Move {
                 target_entity_id,
@@ -1676,9 +1704,7 @@ impl GameClient {
                     .write_packet(Packet::from(&PacketClientLogoutRequest))
                     .await?;
             }
-            unimplemented => {
-                log::info!("Unimplemented GameClient ClientMessage {:?}", unimplemented);
-            }
+            _ => log::debug!("Unsupported client message on the game connection"),
         }
         Ok(())
     }

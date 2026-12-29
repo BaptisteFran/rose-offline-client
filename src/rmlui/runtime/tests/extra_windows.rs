@@ -71,7 +71,7 @@ fn new_windows_render_and_route_their_buttons_in_both_themes() {
 }
 
 #[test]
-fn support_teleport_and_kick_use_the_native_editor_in_both_themes() {
+fn support_teleport_player_sort_and_kick_work_in_both_themes() {
     use std::mem::take;
 
     use crate::{
@@ -198,6 +198,62 @@ fn support_teleport_and_kick_use_the_native_editor_in_both_themes() {
             matches!(packets.try_recv(), Ok(ClientMessage::Chat { text }) if text == "/kick -- 'RoseTester'")
         );
         assert!(packets.try_recv().is_err());
+
+        const REFRESH: &str = "admin-panel-refresh-players";
+        const ALPHA: &str = "admin-panel-players-row-alpha";
+        const BETA: &str = "admin-panel-players-row-Beta";
+        for round in 0..2 {
+            click(&mut host, &mut app, REFRESH);
+            assert!(
+                matches!(packets.try_recv(), Ok(ClientMessage::Chat { text }) if text == "/support_players")
+            );
+            for text in [
+                "PLAYER_COUNT|2",
+                "PLAYER|Beta|100|111",
+                "PLAYER|alpha|9|211",
+            ] {
+                app.world
+                    .send_event(ChatboxEvent::Whisper("Support Panel".into(), text.into()));
+            }
+            frame(&mut host, &mut app, []);
+            frame(&mut host, &mut app, []);
+            let first = |host: &mut Host| {
+                let runtime = &mut host.runtime;
+                let doc = runtime.visible_document(Kind::AdminPanel).unwrap();
+                let list = runtime
+                    .context
+                    .inner_rml(doc, "admin-panel-players")
+                    .unwrap();
+                list.find(ALPHA).unwrap() < list.find(BETA).unwrap()
+            };
+            if round == 0 {
+                assert!(first(&mut host));
+                click(&mut host, &mut app, ALPHA);
+                click(&mut host, &mut app, "admin-panel-sort-level");
+                assert!(!first(&mut host));
+                click(&mut host, &mut app, KICK);
+                let runtime = &mut host.runtime;
+                let doc = runtime.visible_document(Kind::AdminPanel).unwrap();
+                assert_eq!(
+                    runtime
+                        .context
+                        .inner_rml(doc, "admin-panel-confirm-title")
+                        .unwrap(),
+                    "Kick alpha?"
+                );
+                click(&mut host, &mut app, "admin-panel-cancel");
+            } else {
+                // Refresh keeps the level order, then reversing it restores alpha first.
+                assert!(!first(&mut host));
+                click(&mut host, &mut app, "admin-panel-sort-level");
+                assert!(first(&mut host));
+                click(&mut host, &mut app, "admin-panel-sort-job");
+                assert!(!first(&mut host));
+                click(&mut host, &mut app, "admin-panel-sort-name");
+                assert!(first(&mut host));
+            }
+            assert!(packets.try_recv().is_err());
+        }
 
         app.world.resource_mut::<Account>().is_support = false;
         frame(&mut host, &mut app, []);

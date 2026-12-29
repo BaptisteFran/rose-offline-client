@@ -3,8 +3,8 @@ use bevy::{
     input::Input,
     math::{Ray, Vec3},
     prelude::{
-        Camera, Camera3d, Entity, EventWriter, GlobalTransform, KeyCode, MouseButton, Projection,
-        Query, Res, ResMut, With,
+        Camera, Camera3d, Entity, EventWriter, Events, GlobalTransform, KeyCode, MouseButton,
+        Projection, Query, Res, ResMut, Visibility, With,
     },
     window::{CursorGrabMode, PrimaryWindow, Window},
 };
@@ -24,6 +24,7 @@ use crate::{
         COLLISION_FILTER_CLICKABLE, COLLISION_GROUP_PHYSICS_TOY, COLLISION_GROUP_PLAYER,
     },
     events::{MoveDestinationEffectEvent, PlayerCommandEvent},
+    player_audit::{self, LocalPlayerAction},
     resources::{
         CurrentZone, GameData, SelectedTarget, TargetingType, UiCursorType, UiRequestedCursor,
     },
@@ -43,6 +44,7 @@ pub struct HitEntityQuery<'w> {
     dead: Option<&'w Dead>,
     health: Option<&'w HealthPoints>,
     pending_damage: Option<&'w PendingDamageList>,
+    visibility: Option<&'w Visibility>,
 }
 
 fn acts_on_actor_click(mode: TargetingType, already_selected: bool, select_only: bool) -> bool {
@@ -114,6 +116,7 @@ pub fn game_mouse_input_system(
     mut move_destination_effect_events: EventWriter<MoveDestinationEffectEvent>,
     mut selected_target: ResMut<SelectedTarget>,
     mut ui_requested_cursor: ResMut<UiRequestedCursor>,
+    mut audit: Option<ResMut<Events<LocalPlayerAction>>>,
     (config, rml_ui, data, zone): (
         Res<Config>,
         Option<Res<RmlUiPort>>,
@@ -161,18 +164,30 @@ pub fn game_mouse_input_system(
     if !aiming {
         groups &= !COLLISION_GROUP_PLAYER;
     }
+    let actor_for_collider = |collider| {
+        query_collider_parent
+            .get(collider)
+            .map_or(collider, |parent| parent.entity)
+    };
+    let visible_hit = |collider| {
+        query_hit_entity
+            .get(actor_for_collider(collider))
+            .is_ok_and(|hit| {
+                hit.client_entity.is_none() || hit.visibility != Some(&Visibility::Hidden)
+            })
+    };
     let hit = rapier_context
         .cast_ray(
             ray.origin,
             ray.direction,
             cursor_ray_limit(&ray, camera_transform, projection),
             false,
-            QueryFilter::new().groups(CollisionGroups::new(COLLISION_FILTER_CLICKABLE, groups)),
+            QueryFilter::new()
+                .groups(CollisionGroups::new(COLLISION_FILTER_CLICKABLE, groups))
+                .predicate(&visible_hit),
         )
         .and_then(|(collider, distance)| {
-            let entity = query_collider_parent
-                .get(collider)
-                .map_or(collider, |parent| parent.entity);
+            let entity = actor_for_collider(collider);
             let hit = query_hit_entity.get(entity).ok()?;
             Some((entity, hit, ray.get_point(distance)))
         });
@@ -205,6 +220,7 @@ pub fn game_mouse_input_system(
         if clear_on_move_or_loot {
             selected_target.selected = None;
         }
+        player_audit::record(&mut audit, "movement.click");
         move_destination_effect_events.send(MoveDestinationEffectEvent::Show { position: point });
         Some(PlayerCommandEvent::Move(
             Position::new(Vec3::new(

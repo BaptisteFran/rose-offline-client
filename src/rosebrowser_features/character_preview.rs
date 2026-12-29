@@ -48,11 +48,11 @@ use rose_file_readers::StbFile;
 use rose_game_common::components::{CharacterInfo, Costume, Equipment};
 
 use crate::{
-    animation::{SkeletalAnimation, ZmoAsset},
+    animation::{AnimatedAccessory, SkeletalAnimation, ZmoAsset},
     components::{Effect, PlayerCharacter},
     events::ChatboxEvent,
     model_loader::{ModelLoader, MountAppearanceCatalog, PAT_PARTS},
-    render::{EffectMeshMaterial, ObjectMaterial, ParticleMaterial, TrailEffect},
+    render::{EffectMeshMaterial, ObjectMaterial, ParticleMaterial, RefinedPart, TrailEffect},
     resources::{
         AppState, GameConnection, GameData, UiResources, UiSprite, UiSpriteSheetType, VfsResource,
     },
@@ -1046,7 +1046,7 @@ fn isolate_mannequin(world: &mut World, root: Entity) {
             world.entity_mut(id).despawn_recursive();
             continue;
         }
-        let rig = if entity.contains::<PreviewRig>() {
+        let rig = if entity.contains::<PreviewRig>() || entity.contains::<AnimatedAccessory>() {
             Some(id)
         } else {
             rig
@@ -1064,15 +1064,18 @@ fn isolate_mannequin(world: &mut World, root: Entity) {
             let material = world
                 .resource_mut::<Assets<PreviewMaterial>>()
                 .add(material);
-            world
-                .entity_mut(id)
-                .remove::<Handle<ObjectMaterial>>()
-                .insert((
-                    material,
-                    PreviewMesh(if skinned { rig } else { None }),
-                    NotShadowCaster,
-                    NoFrustumCulling,
-                ));
+            let mut mesh = world.entity_mut(id);
+            // Only PreviewMaterial enters the normal preview queue. Refined
+            // pieces retain the source binding for the separate glow pass.
+            if !mesh.contains::<RefinedPart>() {
+                mesh.remove::<Handle<ObjectMaterial>>();
+            }
+            mesh.insert((
+                material,
+                PreviewMesh(if skinned { rig } else { None }),
+                NotShadowCaster,
+                NoFrustumCulling,
+            ));
         }
     }
 }
@@ -1196,7 +1199,7 @@ fn frame_preview(
     mut state: ResMut<PreviewState>,
     mut camera: Query<&mut Transform, With<PreviewCamera>>,
     meshes: Query<(&Aabb, &GlobalTransform, &PreviewMesh)>,
-    rig_transforms: Query<&GlobalTransform, With<PreviewRig>>,
+    rig_transforms: Query<&GlobalTransform>,
     time: Res<Time>,
 ) {
     let Some(session) = &mut state.0 else {
@@ -1659,16 +1662,20 @@ mod tests {
             .add(ObjectMaterial::default());
         let world_mesh = world.spawn(material.clone()).id();
         let mannequin = world.spawn_empty().id();
-        let preview_mesh = world.spawn(material).id();
+        let preview_mesh = world.spawn(material.clone()).id();
+        let refined_mesh = world.spawn((material, RefinedPart)).id();
         let effect = world.spawn(Effect::new(false)).id();
         world
             .entity_mut(mannequin)
-            .push_children(&[preview_mesh, effect]);
+            .push_children(&[preview_mesh, refined_mesh, effect]);
         isolate_mannequin(world, mannequin);
         assert!(world.get_entity(effect).is_none());
         assert_eq!(world.get::<RenderLayers>(preview_mesh), Some(&LAYER));
         assert!(world.get::<Handle<PreviewMaterial>>(preview_mesh).is_some());
         assert!(world.get::<Handle<ObjectMaterial>>(preview_mesh).is_none());
+        assert_eq!(world.get::<RenderLayers>(refined_mesh), Some(&LAYER));
+        assert!(world.get::<Handle<PreviewMaterial>>(refined_mesh).is_some());
+        assert!(world.get::<Handle<ObjectMaterial>>(refined_mesh).is_some());
         assert!(world.get::<Handle<ObjectMaterial>>(world_mesh).is_some());
         assert!(world.get::<RenderLayers>(world_mesh).is_none());
 

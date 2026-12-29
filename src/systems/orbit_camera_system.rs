@@ -1,7 +1,10 @@
+use std::time::Duration;
+
 use crate::{
     components::{
         COLLISION_FILTER_COLLIDABLE, COLLISION_FILTER_MOVEABLE, COLLISION_GROUP_PHYSICS_TOY,
     },
+    player_audit::{self, LocalPlayerAction},
     rmlui::RmlUiPort,
 };
 use bevy::{
@@ -11,8 +14,8 @@ use bevy::{
     },
     math::{Quat, Vec2, Vec3},
     prelude::{
-        Component, Entity, EventReader, GlobalTransform, KeyCode, Local, MouseButton, Query, Res,
-        Time, Transform, With,
+        Component, Entity, EventReader, Events, GlobalTransform, KeyCode, Local, MouseButton,
+        Query, Res, ResMut, Time, Transform, With,
     },
     window::{CursorGrabMode, PrimaryWindow, Window},
 };
@@ -62,6 +65,8 @@ impl OrbitCamera {
 pub struct CameraControlState {
     is_dragging: bool,
     arrows: DirectionKeys,
+    orbiting: bool,
+    last_zoom: Option<Duration>,
 }
 
 fn orbit_dragging(
@@ -93,6 +98,7 @@ pub fn orbit_camera_system(
     time: Res<Time>,
     rapier_context: Res<RapierContext>,
     rml_ui: Option<Res<RmlUiPort>>,
+    mut audit: Option<ResMut<Events<LocalPlayerAction>>>,
 ) {
     // Drain every frame, including when UI or window focus blocks the camera.
     let drag_delta: Vec2 = mouse_motion_events.iter().map(|event| event.delta).sum();
@@ -204,10 +210,26 @@ pub fn orbit_camera_system(
         rotation.rotate_yaw_pitch(degrees.x, degrees.y);
         rotation.pitch_degrees = rotation.pitch_degrees.clamp(-89.9, 89.9);
     }
+    let orbiting = control_state.is_dragging || arrow_axes != Vec2::ZERO;
+    if degrees != Vec2::ZERO && !control_state.orbiting {
+        player_audit::record(&mut audit, "camera.orbit");
+    }
+    control_state.orbiting = orbiting && (control_state.orbiting || degrees != Vec2::ZERO);
 
     if pointer_enabled && over_world && (can_grab || control_state.is_dragging) {
+        let previous = orbit_camera.follow_distance;
         orbit_camera.follow_distance = (orbit_camera.follow_distance * zoom_scale(wheel_steps))
             .clamp(orbit_camera.min_distance, orbit_camera.max_distance);
+        if orbit_camera.follow_distance != previous {
+            let now = time.elapsed();
+            if control_state
+                .last_zoom
+                .is_none_or(|last| now.saturating_sub(last) >= Duration::from_millis(250))
+            {
+                player_audit::record(&mut audit, "camera.zoom");
+            }
+            control_state.last_zoom = Some(now);
+        }
     }
 
     let target_distance = orbit_camera.follow_distance;

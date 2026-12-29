@@ -1,20 +1,21 @@
 use bevy::{
     asset::Handle,
+    core_pipeline::core_3d::Opaque3d,
     ecs::{
         query::{QueryItem, ROQueryItem},
         system::{
             lifetimeless::{Read, SRes},
-            SystemParamItem,
+            SystemParam, SystemParamItem,
         },
     },
     math::Vec2,
     pbr::{
-        AlphaMode, DrawPrepass, MeshPipelineKey, SetMaterialBindGroup, SetMeshBindGroup,
-        SetMeshViewBindGroup,
+        AlphaMode, DrawPrepass, MaterialPipeline, MaterialPipelineKey, MeshPipelineKey,
+        MeshUniform, RenderMaterials, SetMaterialBindGroup, SetMeshBindGroup, SetMeshViewBindGroup,
     },
     prelude::{
         AddAsset, App, Component, FromWorld, HandleUntyped, Material, MaterialPlugin, Mesh, Plugin,
-        Vec3, With, World,
+        Query, Res, ResMut, Vec3, With, World,
     },
     reflect::{Reflect, TypeUuid},
     render::{
@@ -23,14 +24,17 @@ use bevy::{
         prelude::Shader,
         render_asset::RenderAssets,
         render_phase::{
-            PhaseItem, RenderCommand, RenderCommandResult, SetItemPipeline, TrackedRenderPass,
+            DrawFunctions, PhaseItem, RenderCommand, RenderCommandResult, RenderPhase,
+            SetItemPipeline, TrackedRenderPass,
         },
         render_resource::{
             encase::ShaderType, AsBindGroup, BindGroupLayout, BlendComponent, BlendFactor,
-            BlendOperation, BlendState, CompareFunction, RenderPipelineDescriptor, ShaderDefVal,
-            ShaderRef, SpecializedMeshPipelineError,
+            BlendOperation, BlendState, CompareFunction, PipelineCache, RenderPipelineDescriptor,
+            ShaderDefVal, ShaderRef, SpecializedMeshPipelineError, SpecializedMeshPipelines,
+            TextureFormat,
         },
         texture::Image,
+        view::{ExtractedView, VisibleEntities},
     },
 };
 
@@ -55,6 +59,7 @@ impl Plugin for ObjectMaterialPlugin {
         register_shader!(app, OBJECT_MATERIAL_SHADER_HANDLE);
 
         app.add_plugins(ExtractComponentPlugin::<ObjectMaterialClipFace>::extract_visible());
+        app.add_plugins(ExtractComponentPlugin::<RefinedPart>::extract_visible());
 
         app.register_type::<ObjectMaterial>();
 
@@ -146,6 +151,81 @@ type DrawObjectMaterial = (
     DrawObjectMesh,
 );
 
+// Keep equipment separate from zone objects that also have ZSC glow metadata.
+#[derive(Component, Clone, Copy, ExtractComponent)]
+pub(crate) struct RefinedPart;
+
+#[derive(SystemParam)]
+pub(super) struct RefinementMeshes<'w, 's> {
+    parts: Query<
+        'w,
+        's,
+        (
+            &'static Handle<ObjectMaterial>,
+            &'static Handle<Mesh>,
+            &'static MeshUniform,
+        ),
+        With<RefinedPart>,
+    >,
+    materials: Res<'w, RenderMaterials<ObjectMaterial>>,
+    meshes: Res<'w, RenderAssets<Mesh>>,
+    draw: Res<'w, DrawFunctions<Opaque3d>>,
+    pipeline: Res<'w, MaterialPipeline<ObjectMaterial>>,
+    pipelines: ResMut<'w, SpecializedMeshPipelines<MaterialPipeline<ObjectMaterial>>>,
+}
+
+impl RefinementMeshes<'_, '_> {
+    // Reuse the exact skinning, geometry, material and view bindings of the
+    // original mesh. The mask has its own render list and never writes depth.
+    pub(super) fn queue(
+        &mut self,
+        cache: &PipelineCache,
+        view: &ExtractedView,
+        visible: &VisibleEntities,
+    ) -> RenderPhase<Opaque3d> {
+        let mut phase = RenderPhase::default();
+        if self.parts.is_empty() {
+            return phase;
+        }
+        let draw_function = self.draw.read().id::<DrawObjectMaterial>();
+        let range = view.rangefinder3d();
+        for &entity in &visible.entities {
+            let Ok((material, mesh, uniform)) = self.parts.get(entity) else {
+                continue;
+            };
+            let (Some(material), Some(mesh)) =
+                (self.materials.get(material), self.meshes.get(mesh))
+            else {
+                continue;
+            };
+            let key = MaterialPipelineKey {
+                mesh_key: MeshPipelineKey::from_primitive_topology(mesh.primitive_topology),
+                bind_group_data: ObjectMaterialKey {
+                    refine_mask: true,
+                    ..material.key.clone()
+                },
+            };
+            match self
+                .pipelines
+                .specialize(cache, &self.pipeline, key, &mesh.layout)
+            {
+                Ok(pipeline) => phase.add(Opaque3d {
+                    entity,
+                    pipeline,
+                    draw_function,
+                    distance: range.distance(&uniform.transform),
+                }),
+                Err(error) => log::error!("Failed to prepare refinement mask: {error}"),
+            }
+        }
+        // Blend translucent pieces back to front against the existing scene depth.
+        phase
+            .items
+            .sort_unstable_by(|a, b| a.distance.total_cmp(&b.distance));
+        phase
+    }
+}
+
 // NOTE: These must match the bit flags in shaders/object_material.wgsl!
 bitflags::bitflags! {
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -167,6 +247,8 @@ pub struct ObjectMaterialUniformData {
     pub alpha_value: f32,
     pub lightmap_uv_offset: Vec2,
     pub lightmap_uv_scale: f32,
+    pub opacity: f32,
+    pub refine_colour: Vec3,
 }
 
 impl From<&ObjectMaterial> for ObjectMaterialUniformData {
@@ -206,6 +288,11 @@ impl From<&ObjectMaterial> for ObjectMaterialUniformData {
             alpha_value,
             lightmap_uv_offset: material.lightmap_uv_offset,
             lightmap_uv_scale: material.lightmap_uv_scale,
+            opacity: material.opacity,
+            refine_colour: match material.glow {
+                Some(ObjectMaterialGlow::Texture(colour)) => colour,
+                _ => Vec3::ZERO,
+            },
         }
     }
 }
@@ -277,6 +364,7 @@ pub struct ObjectMaterial {
     pub specular_texture: Option<Handle<Image>>,
 
     pub alpha_value: Option<f32>,
+    pub opacity: f32,
     pub alpha_enabled: bool,
     pub alpha_test: Option<f32>,
     pub two_sided: bool,
@@ -323,6 +411,10 @@ impl Material for ObjectMaterial {
     }
 
     fn alpha_mode(&self) -> bevy::prelude::AlphaMode {
+        if self.opacity < 1.0 {
+            return AlphaMode::Blend;
+        }
+
         let mut alpha_mode;
 
         if self.specular_texture.is_some() {
@@ -419,7 +511,18 @@ impl Material for ObjectMaterial {
         );
 
         if let Some(fragment) = descriptor.fragment.as_mut() {
+            if key.bind_group_data.refine_mask {
+                descriptor
+                    .depth_stencil
+                    .as_mut()
+                    .unwrap()
+                    .depth_write_enabled = false;
+                fragment.entry_point = "refine_mask".into();
+            }
             for color_target_state in fragment.targets.iter_mut().filter_map(|x| x.as_mut()) {
+                if key.bind_group_data.refine_mask {
+                    color_target_state.format = TextureFormat::Rgba8Unorm;
+                }
                 color_target_state.blend = Some(BlendState {
                     color: BlendComponent {
                         src_factor: BlendFactor::SrcAlpha,
@@ -444,6 +547,7 @@ impl Default for ObjectMaterial {
         Self {
             base_texture: None,
             alpha_value: None,
+            opacity: 1.0,
             alpha_enabled: false,
             alpha_test: None,
             two_sided: false,
@@ -462,6 +566,7 @@ impl Default for ObjectMaterial {
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ObjectMaterialKey {
+    refine_mask: bool,
     has_lightmap: bool,
     two_sided: bool,
     z_test_enabled: bool,
@@ -471,10 +576,11 @@ pub struct ObjectMaterialKey {
 impl From<&ObjectMaterial> for ObjectMaterialKey {
     fn from(material: &ObjectMaterial) -> Self {
         ObjectMaterialKey {
+            refine_mask: false,
             has_lightmap: material.lightmap_texture.is_some(),
             two_sided: material.two_sided,
             z_test_enabled: material.z_test_enabled,
-            z_write_enabled: material.z_write_enabled,
+            z_write_enabled: material.z_write_enabled && material.opacity >= 1.0,
         }
     }
 }

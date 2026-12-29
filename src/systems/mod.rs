@@ -55,6 +55,7 @@ mod sound_trigger_system;
 mod spawn_effect_system;
 mod spawn_projectile_system;
 mod status_effect_system;
+pub(crate) mod stealth_system;
 mod systemfunc_event_system;
 mod update_position_system;
 mod use_item_event_system;

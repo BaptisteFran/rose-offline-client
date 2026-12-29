@@ -13,7 +13,7 @@ use crate::{
     events::ChatboxEvent,
     resources::GameConnection,
     rmlui::{push_escaped_text, Panel, RmlUiPort},
-    rosebrowser_features::RoseBrowserEvent,
+    rosebrowser_features::{admin::SUPPORT_ROSTER_SENDER, RoseBrowserEvent},
     ui::{rose_style, UiStateWindows},
     Config,
 };
@@ -202,6 +202,7 @@ impl UiStateChatbox {
         match event {
             ChatboxEvent::Say(name, text, role) => self.named(Kind::Say, name, text, *role),
             ChatboxEvent::Shout(name, text) => self.named(Kind::Shout, name, text, None),
+            ChatboxEvent::Whisper(from, _) if from == SUPPORT_ROSTER_SENDER => {}
             ChatboxEvent::Whisper(from, text) => self.named(Kind::Whisper, from, text, None),
             ChatboxEvent::Announce(Some(name), text) => {
                 self.named(Kind::Announce, name, text, None)
@@ -962,6 +963,19 @@ mod tests {
         assert!(prepare_chat("/  discord    link  ", discord).is_err());
         assert!(prepare_chat(&"🌹".repeat(240), discord).is_ok());
         assert!(prepare_chat(&"🌹".repeat(241), discord).is_err());
+    }
+
+    #[test]
+    fn support_roster_is_hidden_without_suppressing_player_whispers() {
+        let mut chat = UiStateChatbox::default();
+        for sender in ["Support Panel", "Rose"] {
+            chat.receive_chat(&ChatboxEvent::Whisper(
+                sender.into(),
+                "PLAYER_COUNT|2".into(),
+            ));
+        }
+        assert_eq!(chat.game.len(), 1);
+        assert_eq!(chat.game[0].text, "From Rose> PLAYER_COUNT|2");
     }
 
     #[test]

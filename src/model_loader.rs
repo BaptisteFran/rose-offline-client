@@ -6,10 +6,13 @@ use bevy::{
     math::{Mat4, Quat, Vec3},
     prelude::{
         AssetServer, Assets, BuildChildren, Color, Commands, Component, ComputedVisibility,
-        DespawnRecursiveExt, Entity, GlobalTransform, Handle, Image, Mesh, Resource, Transform,
-        Visibility,
+        DespawnRecursiveExt, Entity, GlobalTransform, Handle, Image, Mesh, Resource, SpatialBundle,
+        Transform, Visibility,
     },
-    render::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
+    render::{
+        mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
+        view::NoFrustumCulling,
+    },
 };
 use enum_map::{enum_map, EnumMap};
 
@@ -29,14 +32,17 @@ use rose_game_common::components::{
 use serde::Deserialize;
 
 use crate::{
-    animation::ZmoAsset,
+    animation::{AnimatedAccessory, SkeletalAnimation, ZmoAsset},
     asset_source::AssetDirectory,
     components::{
         CharacterModel, CharacterModelPart, CharacterModelPartIndex, DummyBoneOffset,
         ItemDropModel, NpcModel, PersonalStoreModel, VehicleModel,
     },
     effect_loader::spawn_effect,
-    render::{EffectMeshMaterial, ObjectMaterial, ParticleMaterial, TrailEffect},
+    render::{
+        EffectMeshMaterial, ObjectMaterial, ObjectMaterialGlow, ParticleMaterial, RefinedPart,
+        TrailEffect,
+    },
     zms_asset_loader::ZmsMaterialNumFaces,
 };
 
@@ -356,6 +362,7 @@ impl ModelLoader {
                 dummy_bone_offset,
                 false,
                 &self.specular_image,
+                None,
             );
             model_parts.append(&mut parts);
         }
@@ -397,6 +404,7 @@ impl ModelLoader {
                     dummy_bone_offset,
                     false,
                     &self.specular_image,
+                    None,
                 );
                 model_parts.append(&mut parts);
             }
@@ -414,6 +422,7 @@ impl ModelLoader {
                     dummy_bone_offset,
                     false,
                     &self.specular_image,
+                    None,
                 );
                 model_parts.append(&mut parts);
             }
@@ -471,6 +480,7 @@ impl ModelLoader {
             0,
             false,
             &self.specular_image,
+            None,
         );
 
         PersonalStoreModel {
@@ -524,6 +534,7 @@ impl ModelLoader {
                     0,
                     false,
                     &self.specular_image,
+                    None,
                 ),
             },
             asset_server.load(&self.field_item_motion_path),
@@ -847,8 +858,9 @@ impl ModelLoader {
                         commands,
                         asset_server,
                         object_materials,
+                        skinned_mesh_inverse_bindposes_assets,
                         model_entity,
-                        model_id.id,
+                        model_id,
                         &skinned_mesh,
                         dummy_bone_offset,
                         equipment,
@@ -881,8 +893,9 @@ impl ModelLoader {
         commands: &mut Commands,
         asset_server: &AssetServer,
         object_materials: &mut Assets<ObjectMaterial>,
+        bindposes: &mut Assets<SkinnedMeshInverseBindposes>,
         model_entity: Entity,
-        model_id: usize,
+        index: CharacterModelPartIndex,
         skinned_mesh: &SkinnedMesh,
         dummy_bone_offset: usize,
         equipment: &Equipment,
@@ -890,6 +903,29 @@ impl ModelLoader {
         effect_mesh_materials: &mut Assets<EffectMeshMaterial>,
     ) -> Vec<Entity> {
         let model_list = self.get_model_list(character_info.gender, model_part);
+        let model_id = index.id;
+        let refine_colour = refinement_colour(index, |grade| {
+            self.item_database
+                .get_item_grade(grade)
+                .map(|row| row.glow_colour)
+        })
+        .map(|colour| colour * refinement_mask_weight(index.grade));
+
+        let default_bone = model_part.default_bone_id(dummy_bone_offset);
+        if let Some(item) = accessory_item(model_part, model_id) {
+            if let Some(parts) = self.spawn_accessory(
+                commands,
+                asset_server,
+                object_materials,
+                bindposes,
+                model_entity,
+                default_bone.and_then(|bone| skinned_mesh.joints.get(bone).copied()),
+                item,
+                refine_colour,
+            ) {
+                return parts;
+            }
+        }
 
         let mut model_parts = spawn_model(
             commands,
@@ -899,10 +935,11 @@ impl ModelLoader {
             model_list,
             model_id,
             Some(skinned_mesh),
-            model_part.default_bone_id(dummy_bone_offset),
+            default_bone,
             dummy_bone_offset,
             matches!(model_part, CharacterModelPart::CharacterFace),
             &self.specular_image,
+            refine_colour,
         );
 
         if matches!(model_part, CharacterModelPart::Weapon) {
@@ -967,12 +1004,101 @@ impl ModelLoader {
         model_parts
     }
 
+    // The jROSE importer encodes a CHR index in the field graphic. The avatar
+    // ZSC for these pieces is just a placeholder. The CHR owns the real meshes
+    // and its own miniature skeleton, animated independently of the wearer.
+    #[allow(clippy::too_many_arguments)]
+    fn spawn_accessory(
+        &self,
+        commands: &mut Commands,
+        server: &AssetServer,
+        materials: &mut Assets<ObjectMaterial>,
+        bindposes: &mut Assets<SkinnedMeshInverseBindposes>,
+        avatar_root: Entity,
+        attachment: Option<Entity>,
+        item: ItemReference,
+        refine_colour: Option<Vec3>,
+    ) -> Option<Vec<Entity>> {
+        let attachment = attachment?;
+        let graphic = self.item_database.get_base_item(item)?.field_model_index;
+        let id = accessory_chr_id(graphic)?;
+        let chr = self.npc_chr.npcs.get(&id)?;
+        if chr.model_ids.is_empty()
+            || !chr
+                .model_ids
+                .iter()
+                .all(|&id| self.model_has_assets(&self.npc_zsc, id as usize))
+        {
+            return None;
+        }
+        let path = self
+            .npc_chr
+            .skeleton_files
+            .get(chr.skeleton_index as usize)?;
+        let skeleton = self.vfs.read_file::<ZmdFile, _>(path).ok()?;
+        if !valid_linked_skeleton(&skeleton) {
+            return None;
+        }
+        // These cosmetic CHR entries have no corresponding NPC database row.
+        let motion = |slot| {
+            let &(_, file) = chr.motion_ids.iter().find(|&&(key, _)| key == slot)?;
+            let path = self.npc_chr.motion_files.get(file as usize)?;
+            let path = VfsPathBuf::new(path);
+            self.vfs
+                .exists(&path)
+                .then(|| server.load::<ZmoAsset, _>(path.path()))
+        };
+        let idle = motion(0)?;
+        let motions = [
+            idle.clone(),
+            motion(1).unwrap_or_else(|| idle.clone()),
+            motion(5).unwrap_or_else(|| idle.clone()),
+        ];
+        let root = commands.spawn(SpatialBundle::default()).id();
+        commands.entity(attachment).add_child(root);
+        let skin = spawn_skeleton(commands, root, &skeleton, bindposes);
+        let mut parts = Vec::new();
+        for &model in &chr.model_ids {
+            parts.extend(spawn_model(
+                commands,
+                server,
+                materials,
+                root,
+                &self.npc_zsc,
+                model as usize,
+                Some(&skin),
+                None,
+                skeleton.bones.len(),
+                false,
+                &self.specular_image,
+                refine_colour,
+            ));
+        }
+        for &part in &parts {
+            // Wing tips and moving cloth can leave the bind-pose AABB.
+            commands.entity(part).insert(NoFrustumCulling);
+        }
+        commands.entity(root).insert((
+            AnimatedAccessory {
+                avatar_root,
+                motions,
+            },
+            skin,
+            SkeletalAnimation::repeat(idle, None),
+        ));
+        // Stealth needs the meshes; equipment replacement also removes the
+        // rig and its bones after removing the meshes.
+        parts.push(root);
+        Some(parts)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn update_character_equipment(
         &self,
         commands: &mut Commands,
         asset_server: &AssetServer,
         object_materials: &mut Assets<ObjectMaterial>,
+        bindposes: &mut Assets<SkinnedMeshInverseBindposes>,
         particle_materials: &mut Assets<ParticleMaterial>,
         effect_mesh_materials: &mut Assets<EffectMeshMaterial>,
         model_entity: Entity,
@@ -1041,8 +1167,9 @@ impl ModelLoader {
                             commands,
                             asset_server,
                             object_materials,
+                            bindposes,
                             model_entity,
-                            model_id.id,
+                            model_id,
                             skinned_mesh,
                             dummy_bone_offset.index,
                             equipment,
@@ -1109,10 +1236,7 @@ impl ModelLoader {
         let file = self.vfs.open_file(path)?;
         let skeleton =
             ZmdFile::read((&file).into(), &()).with_context(|| format!("reading {path}"))?;
-        ensure!(
-            valid_transport_skeleton(&skeleton),
-            "invalid mount rig {path}"
-        );
+        ensure!(valid_linked_skeleton(&skeleton), "invalid mount rig {path}");
         let seat_index = named_bone((&file).into(), &mount.rider.bone)?
             .with_context(|| format!("missing seat bone '{}' in {path}", mount.rider.bone))?;
 
@@ -1208,7 +1332,7 @@ impl ModelLoader {
                 }
             }
         };
-        if !valid_transport_skeleton(skeleton) {
+        if !valid_linked_skeleton(skeleton) {
             return None;
         }
         if body_item_data.vehicle_part != VehiclePartIndex::Body
@@ -1253,6 +1377,7 @@ impl ModelLoader {
                         dummy_bone_offset,
                         false,
                         &self.specular_image,
+                        None,
                     ),
                 );
 
@@ -1408,6 +1533,19 @@ fn overlay_costume<'a>(
     visual
 }
 
+fn accessory_item(part: CharacterModelPart, id: usize) -> Option<ItemReference> {
+    let kind = match part {
+        CharacterModelPart::Back => ItemType::Back,
+        CharacterModelPart::Head => ItemType::Head,
+        _ => return None,
+    };
+    Some(ItemReference::new(kind, id))
+}
+
+fn accessory_chr_id(graphic: u32) -> Option<u16> {
+    u16::try_from(graphic / 10_000).ok().filter(|&id| id != 0)
+}
+
 fn ride_skeleton_path(part_type: u32) -> Option<&'static str> {
     match part_type {
         53 => Some("3DDATA/PAT/BIKE/BIKE.ZMD"),
@@ -1418,7 +1556,7 @@ fn ride_skeleton_path(part_type: u32) -> Option<&'static str> {
     }
 }
 
-fn valid_transport_skeleton(skeleton: &ZmdFile) -> bool {
+fn valid_linked_skeleton(skeleton: &ZmdFile) -> bool {
     !skeleton.bones.is_empty()
         && skeleton.bones.iter().enumerate().all(|(i, bone)| {
             if i == 0 {
@@ -1609,6 +1747,7 @@ fn spawn_model(
     dummy_bone_offset: usize,
     load_clip_faces: bool,
     specular_image: &Handle<Image>,
+    refine_colour: Option<Vec3>,
 ) -> Vec<Entity> {
     let mut parts = Vec::new();
     let object = if let Some(object) = model_list.objects.get(model_id) {
@@ -1644,6 +1783,7 @@ fn spawn_model(
                 None
             },
             skinned: zsc_material.is_skin,
+            glow: refine_colour.map(ObjectMaterialGlow::Texture),
             ..Default::default()
         });
 
@@ -1655,6 +1795,10 @@ fn spawn_model(
             Visibility::default(),
             ComputedVisibility::default(),
         ));
+
+        if refine_colour.is_some() {
+            entity_commands.insert(RefinedPart);
+        }
 
         if load_clip_faces {
             let zms_material_num_faces = asset_server.load::<ZmsMaterialNumFaces, _>(format!(
@@ -1697,6 +1841,25 @@ fn spawn_model(
     }
 
     parts
+}
+
+// Increase glow by 10% every three grades. Normalize the 8-bit mask
+// to the +9 peak, then restore the common gain in graphics_bloom.wgsl.
+fn refinement_mask_weight(grade: usize) -> f32 {
+    (30 + grade.min(9)) as f32 / 39.0
+}
+
+// CObjAVT::CreateGradeEffect uses LIST_GRADE column 5 for every visible
+// submesh. An empty equipment slot or zero colour has no refinement pass.
+fn refinement_colour(
+    index: CharacterModelPartIndex,
+    lookup: impl FnOnce(u8) -> Option<(f32, f32, f32)>,
+) -> Option<Vec3> {
+    if index.id == 0 || index.grade == 0 {
+        return None;
+    }
+    let colour = Vec3::from(lookup(u8::try_from(index.grade).ok()?)?);
+    (colour.is_finite() && colour.max_element() > 0.0).then(|| colour.clamp(Vec3::ZERO, Vec3::ONE))
 }
 
 fn get_model_part_index(
@@ -1761,6 +1924,67 @@ fn get_model_part_index(
 mod mobility_assets_tests {
     use super::*;
     use rose_data::ItemReference;
+
+    #[test]
+    fn animated_accessories_use_the_packed_chr_record_only_on_head_and_back() {
+        assert_eq!(accessory_chr_id(30_200_248), Some(3020));
+        assert_eq!(accessory_chr_id(30_290_248), Some(3029));
+        assert_eq!(accessory_chr_id(30_300_248), Some(3030));
+        assert_eq!(accessory_chr_id(248), None);
+        assert_eq!(accessory_chr_id(u32::MAX), None);
+        for (part, kind, dummy) in [
+            (CharacterModelPart::Back, ItemType::Back, 3),
+            (CharacterModelPart::Head, ItemType::Head, 6),
+        ] {
+            assert_eq!(
+                accessory_item(part, 981),
+                Some(ItemReference::new(kind, 981))
+            );
+            assert_eq!(part.default_bone_id(20), Some(20 + dummy));
+        }
+        assert!(accessory_item(CharacterModelPart::Weapon, 981).is_none());
+    }
+
+    #[test]
+    fn refinement_intensity_scales_per_item_without_clipping_the_mask() {
+        for (grade, expected) in [(1, 1.0333333), (3, 1.1), (6, 1.2), (9, 1.3), (10, 1.3)] {
+            let weight = refinement_mask_weight(grade);
+            assert!(weight <= 1.0);
+            assert!((weight * 1.30 - expected).abs() < 0.00001);
+        }
+    }
+
+    #[test]
+    fn refinement_uses_the_visible_grade_without_an_invented_fallback() {
+        let part = |id, grade| CharacterModelPartIndex {
+            id,
+            grade,
+            gem: 310,
+        };
+        let lookup = |grade| match grade {
+            1 => Some((30.0 / 255.0, 50.0 / 255.0, 30.0 / 255.0)),
+            2 => Some((0.0, 0.0, 0.0)),
+            9 => Some((1.0, 1.0, 140.0 / 255.0)),
+            _ => None,
+        };
+        assert_eq!(
+            refinement_colour(part(17, 1), lookup),
+            Some(Vec3::new(30.0, 50.0, 30.0) / 255.0)
+        );
+        assert_eq!(
+            refinement_colour(part(17, 9), lookup),
+            Some(Vec3::new(255.0, 255.0, 140.0) / 255.0)
+        );
+        for index in [
+            part(17, 0),
+            part(0, 9),
+            part(17, 2),
+            part(17, 10),
+            part(17, 257),
+        ] {
+            assert!(refinement_colour(index, lookup).is_none());
+        }
+    }
 
     #[test]
     fn costume_falls_back_to_latest_equipment_when_cleared_or_unavailable() {

@@ -21,7 +21,11 @@ use rose_network_irose::{
         PacketServerWhisper, ServerPackets,
     },
     login_client_packets::PacketClientLoginRequest,
-    login_server_packets, world_server_packets, ServerPacketCodec, IROSE_112_TABLE,
+    login_server_packets,
+    player_audit_packets::{
+        PacketClientPlayerAudit, PacketServerPlayerAuditEnabled, PlayerAuditPlatform,
+    },
+    world_server_packets, ServerPacketCodec, IROSE_112_TABLE,
 };
 use rose_offline_client::protocol::{irose, ProtocolClient, ServerEndpoint};
 use tokio::{
@@ -277,7 +281,7 @@ async fn game_opts_in_to_effective_player_stats_and_decodes_snapshot() -> Result
             requests.send(ClientMessage::JoinZoneRequest)?;
             let request = peer.read_packet().await.context("read join zone request")?;
             assert_eq!(request.command, 0x753);
-            assert_eq!(request.data.as_ref(), &[0, 0, 0, 1]);
+            assert_eq!(request.data.as_ref(), &[0, 0, 0, 1, 1]);
 
             let entity_id = ClientEntityId(0x1234);
             let expected = EffectivePlayerStats {
@@ -323,6 +327,47 @@ async fn game_opts_in_to_effective_player_stats_and_decodes_snapshot() -> Result
             };
             assert_eq!(actual_entity_id, entity_id);
             assert_eq!(stats, expected);
+            Ok(())
+        },
+    )
+    .await
+}
+
+#[tokio::test]
+async fn game_sends_local_actions_only_after_audit_negotiation() -> Result<()> {
+    const SEED: u32 = 0x2741_8635;
+    let codec = Box::new(ServerPacketCodec::init(&IROSE_112_TABLE, SEED));
+    tcp_exchange(
+        &codec,
+        |endpoint, rx, tx| irose::GameClient::new(endpoint, SEED, rx, tx),
+        |mut peer, requests, messages| async move {
+            accept_seeded_client(&mut peer, &requests, &messages).await?;
+
+            let actions = vec![
+                "dialog_open.inventory".to_string(),
+                "target.select".to_string(),
+            ];
+            requests.send(ClientMessage::PlayerAudit {
+                actions: actions.clone(),
+            })?;
+            requests.send(ClientMessage::JoinZoneRequest)?;
+            let join = peer.read_packet().await.context("read join zone request")?;
+            assert_eq!(join.command, 0x753);
+            assert_eq!(join.data.as_ref(), &[0, 0, 0, 1, 1]);
+
+            peer.write_packet(Packet::from(&PacketServerPlayerAuditEnabled))
+                .await?;
+            expect_pong(&mut peer).await?;
+            requests.send(ClientMessage::PlayerAudit {
+                actions: actions.clone(),
+            })?;
+            let report = peer
+                .read_packet()
+                .await
+                .context("read player audit report")?;
+            let report = PacketClientPlayerAudit::try_from(&report)?;
+            assert_eq!(report.platform, PlayerAuditPlatform::Native);
+            assert_eq!(report.actions, actions);
             Ok(())
         },
     )

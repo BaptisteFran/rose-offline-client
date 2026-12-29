@@ -1,11 +1,12 @@
 use std::path::Path;
 
-use bevy::prelude::{DetectChangesMut, Local, Query, Res, ResMut};
+use bevy::prelude::{DetectChangesMut, Events, Local, Query, Res, ResMut};
 use bevy_egui::{egui, EguiContexts};
 
 use crate::{
     audio::SoundGain,
     components::SoundCategory,
+    player_audit::{self, LocalPlayerAction},
     protocol::parse_https_page,
     render::{BloomLevel, CellShadeLevel, RenderScaleLevel, ViewDistanceLevel},
     resources::{Account, TargetingType, UiTheme},
@@ -513,6 +514,7 @@ pub fn ui_settings_system(
     mut config: ResMut<Config>,
     account: Option<Res<Account>>,
     mut active_sounds: Query<(&SoundCategory, &mut SoundGain)>,
+    mut audit: Option<ResMut<Events<LocalPlayerAction>>>,
     #[cfg(feature = "rmlui")] mut port: Option<ResMut<RmlUiPort>>,
 ) {
     let ctx = egui.ctx_mut();
@@ -562,6 +564,16 @@ pub fn ui_settings_system(
     });
 
     if changed {
+        player_audit::record(
+            &mut audit,
+            match state.page {
+                Page::Gameplay => "settings.change.gameplay",
+                Page::Graphics => "settings.change.graphics",
+                Page::Sound => "settings.change.sound",
+                Page::Account => "settings.change.account",
+                Page::About => "settings.change.about",
+            },
+        );
         config.set_changed();
         if state.page == Page::Sound {
             for (category, mut gain) in &mut active_sounds {

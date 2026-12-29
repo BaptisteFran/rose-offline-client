@@ -94,6 +94,7 @@ impl CharacterName {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum QueryKind {
     Players,
+    SupportPlayers,
     Rates,
 }
 
@@ -101,6 +102,7 @@ impl QueryKind {
     pub(super) fn line(self) -> &'static str {
         match self {
             Self::Players => "/players",
+            Self::SupportPlayers => "/support_players",
             Self::Rates => "/rate list",
         }
     }
@@ -545,6 +547,11 @@ mod tests {
                 Command::Query(QueryKind::Players),
                 "/players",
                 Policy::Read(Some(QueryKind::Players)),
+            ),
+            (
+                Command::Query(QueryKind::SupportPlayers),
+                "/support_players",
+                Policy::Read(Some(QueryKind::SupportPlayers)),
             ),
             (
                 Command::Query(QueryKind::Rates),

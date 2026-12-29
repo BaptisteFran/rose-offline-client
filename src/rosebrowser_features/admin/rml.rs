@@ -169,7 +169,7 @@ impl Inputs<'_> {
                 map_pixel,
             );
             let command = if support {
-                state.view.draw_support(&mut form)
+                state.view.draw_support(&mut form, catalogs, &state.replies)
             } else if let Some(catalogs) = catalogs {
                 state
                     .view
@@ -243,9 +243,8 @@ impl Frame {
             } else {
                 Surface::Browse(state.view.tab, catalogs)
             },
-            waiting: if !state.is_support()
-                && state.confirmation.is_none()
-                && matches!(state.view.tab, Tab::Players | Tab::Rates)
+            waiting: if state.confirmation.is_none()
+                && (state.is_support() || matches!(state.view.tab, Tab::Players | Tab::Rates))
             {
                 state.replies.waiting()
             } else {

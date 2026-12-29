@@ -160,21 +160,14 @@ pub fn pending_damage_system(
     };
 
     for mut target in query_target.iter_mut() {
-        let is_npc = target.client_entity.is_none_or(|client| {
-            matches!(
-                client.entity_type,
-                ClientEntityType::Monster | ClientEntityType::Npc
-            )
-        });
         let mut i = 0;
         while i < target.pending_damage_list.len() {
             let pending_damage = &mut target.pending_damage_list[i];
             pending_damage.age += delta_time;
 
-            // An authoritative NPC kill cannot wait for an attack that has been
+            // An authoritative kill cannot wait for an attack that has been
             // cancelled (usually by the server's stop after a killing blow).
             let orphaned_kill = pending_damage.is_kill
-                && is_npc
                 && !pending_damage.is_immediate
                 && pending_damage.attacker.is_some_and(|attacker| {
                     !can_play_impact(
@@ -233,14 +226,14 @@ pub fn pending_damage_system(
                     pending_damage.is_kill,
                     &mut client_entity_list,
                 );
-                if is_npc && pending_damage.is_kill {
+                if pending_damage.is_kill {
                     if let Some(transform) = target.transform {
                         damage_digits.spawn(
                             &mut commands,
                             transform,
                             target.model_height.map_or(1.8, |height| height.height),
                             pending_damage.damage.amount,
-                            false,
+                            client_entity_list.player_entity == Some(target.entity),
                         );
                     }
                     target.pending_damage_list.clear();

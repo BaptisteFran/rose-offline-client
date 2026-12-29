@@ -15,6 +15,7 @@ mod zmo_asset_loader;
 pub use animation_state::AnimationFrameEvent;
 pub use camera_animation::CameraAnimation;
 pub use mesh_animation::MeshAnimation;
+pub(crate) use skeletal_animation::AnimatedAccessory;
 pub use skeletal_animation::SkeletalAnimation;
 pub use transform_animation::TransformAnimation;
 pub use zmo_asset_loader::{
@@ -59,6 +60,7 @@ impl Plugin for RoseAnimationPlugin {
             (
                 camera_animation_system,
                 mesh_animation_system,
+                skeletal_animation::sync_accessory_motion.before(skeletal_animation_system),
                 skeletal_animation_system,
                 transform_animation_system,
             )

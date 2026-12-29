@@ -69,6 +69,7 @@ fn apply_damage(
     );
 
     if is_killed {
+        defender.pending_damage_list.clear();
         let mut entity = commands.entity(defender.entity);
         entity
             .insert((Dead, NextCommand::with_die()))

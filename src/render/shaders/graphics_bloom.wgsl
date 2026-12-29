@@ -14,6 +14,32 @@ struct BloomPreset {
 };
 var<push_constant> bloom: BloomPreset;
 
+// zz_renderer_d3d::fill_glow_vb and blur_glow. Sampling at integer offsets
+// in the small destination map folds the linear downsample into the blur.
+fn refine_sample(uv: vec2<f32>, half_texel: vec2<f32>) -> vec3<f32> {
+    let p = clamp(uv, half_texel, vec2<f32>(1.0) - half_texel);
+    return textureSampleLevel(source, linear_sampler, p, 0.0).rgb;
+}
+
+@fragment
+fn refine_blur(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let uv = in.uv;
+    let x = dpdx(uv);
+    let y = dpdy(uv);
+    let h = 0.5 * (abs(x) + abs(y));
+    let sum = refine_sample(uv + x, h) + refine_sample(uv - x, h)
+        + refine_sample(uv + y, h) + refine_sample(uv - y, h)
+        + refine_sample(uv + 2.0 * x, h) + refine_sample(uv - 2.0 * x, h)
+        + refine_sample(uv + 2.0 * y, h) + refine_sample(uv - 2.0 * y, h);
+    // Restore the mask normalization on top of INIT.LUA's D3D factor (15/255).
+    return vec4<f32>(sum * (1.30 * 15.0 / 255.0), 1.0);
+}
+
+@fragment
+fn refine_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    return textureSampleLevel(source, linear_sampler, in.uv, 0.0);
+}
+
 @fragment
 fn bloom_extract(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let color = textureSampleLevel(source, linear_sampler, in.uv, 0.0).rgb;

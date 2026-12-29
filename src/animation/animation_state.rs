@@ -111,6 +111,10 @@ impl AnimationState {
         self.animation_speed = animation_speed;
     }
 
+    pub fn animation_speed(&self) -> f32 {
+        self.animation_speed
+    }
+
     pub fn set_completed(&mut self) {
         self.completed = true;
     }

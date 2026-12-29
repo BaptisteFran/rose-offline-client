@@ -96,6 +96,7 @@ pub fn character_model_update_system(
                         &mut commands,
                         &asset_server,
                         &mut object_materials,
+                        &mut skinned_mesh_inverse_bindposes_assets,
                         &mut particle_materials,
                         &mut effect_mesh_materials,
                         visual.0,

@@ -5,7 +5,10 @@ use std::{
 
 use crate::events::ChatboxEvent;
 
-use super::command::{CharacterName, QueryKind, Rate};
+use super::{
+    command::{CharacterName, QueryKind, Rate},
+    SUPPORT_ROSTER_SENDER,
+};
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(8);
 const MAX_PLAYER_ROWS: usize = 4096;
@@ -66,10 +69,11 @@ impl Replies {
     pub(super) fn start(&mut self, kind: QueryKind, now: Instant) {
         self.error = None;
         let data = match kind {
-            QueryKind::Players => {
+            QueryKind::Players | QueryKind::SupportPlayers => {
                 self.players = None;
                 ReplyData::Players {
-                    acknowledged: false,
+                    // /support_players starts directly with the count.
+                    acknowledged: kind == QueryKind::SupportPlayers,
                     data: None,
                 }
             }
@@ -98,20 +102,24 @@ impl Replies {
 
     pub(super) fn receive(&mut self, event: &ChatboxEvent) {
         // Whisper packets have no request ID or separate system-sender bit. The fork
-        // reserves SERVER in character creation and rename. Also require an active
-        // manual refresh and its exact response sequence. Results are display data only.
+        // reserves SERVER and forbids spaces in character names. Require an active
+        // refresh and its exact response sequence. Results are display data only.
         let ChatboxEvent::Whisper(from, text) = event else {
             return;
         };
-        if from != "SERVER" {
-            return;
-        }
         let Some(pending) = &mut self.pending else {
             return;
         };
-        if text.strip_prefix("Failed: ") == Some(pending.kind.line()) {
+        if from == "SERVER" && text.strip_prefix("Failed: ") == Some(pending.kind.line()) {
             self.pending = None;
             self.error = Some("The server rejected the refresh. See game chat for details.");
+            return;
+        }
+        let sender = match pending.kind {
+            QueryKind::SupportPlayers => SUPPORT_ROSTER_SENDER,
+            QueryKind::Players | QueryKind::Rates => "SERVER",
+        };
+        if from != sender {
             return;
         }
         if let Some(snapshot) = pending.receive(text) {
@@ -135,12 +143,13 @@ impl Pending {
                     *acknowledged = true;
                 } else if *acknowledged {
                     match data {
-                        None if text == "PLAYER_LIST_EMPTY" => {
-                            return Some(Snapshot::Players(Players::default()));
-                        }
                         None => {
+                            let counts = parse_counts(text, self.kind)?;
+                            if counts.total == 0 {
+                                return Some(Snapshot::Players(Players::default()));
+                            }
                             *data = Some(Players {
-                                counts: parse_counts(text)?,
+                                counts,
                                 ..Default::default()
                             });
                         }
@@ -178,7 +187,17 @@ fn unsigned<T: std::str::FromStr>(text: &str) -> Option<T> {
     text.parse().ok()
 }
 
-fn parse_counts(text: &str) -> Option<PlayerCounts> {
+fn parse_counts(text: &str, kind: QueryKind) -> Option<PlayerCounts> {
+    if kind == QueryKind::SupportPlayers {
+        let total = unsigned(text.strip_prefix("PLAYER_COUNT|")?)?;
+        return (total <= MAX_PLAYER_ROWS).then_some(PlayerCounts {
+            total,
+            ..Default::default()
+        });
+    }
+    if text == "PLAYER_LIST_EMPTY" {
+        return Some(PlayerCounts::default());
+    }
     let mut fields = text.strip_prefix("PLAYER_COUNT|")?.split('|');
     let counts = PlayerCounts {
         total: unsigned(fields.next()?)?,
@@ -224,6 +243,40 @@ mod tests {
 
     fn whisper(replies: &mut Replies, text: &str) {
         replies.receive(&ChatboxEvent::Whisper("SERVER".into(), text.into()));
+    }
+
+    #[test]
+    fn support_roster_requires_its_own_sender_and_count_without_ip_stats() {
+        let mut replies = Replies::default();
+        let support = |text: &str| ChatboxEvent::Whisper("Support Panel".into(), text.into());
+        replies.start(QueryKind::SupportPlayers, Instant::now());
+        whisper(&mut replies, "PLAYER_COUNT|0");
+        for invalid in [
+            "PLAYER_LIST_EMPTY",
+            "PLAYER_COUNT|1|1|0|0",
+            "PLAYER_COUNT|4097",
+            "PLAYER|Rose|120|300",
+        ] {
+            replies.receive(&support(invalid));
+        }
+        replies.receive(&support("PLAYER_COUNT|1"));
+        whisper(&mut replies, "PLAYER|Other|200|400");
+        assert!(replies.players.is_none());
+        replies.receive(&support("PLAYER|Rose|120|300"));
+        let players = replies.players.as_ref().unwrap();
+        let player = &players.rows[&CharacterName::parse("Rose").unwrap()];
+        assert_eq!((player.level, player.job), (120, 300));
+        assert!(replies.waiting().is_none());
+
+        replies.start(QueryKind::SupportPlayers, Instant::now());
+        replies.receive(&support("PLAYER_COUNT|0"));
+        assert!(replies.players.as_ref().unwrap().rows.is_empty());
+        assert!(replies.waiting().is_none());
+
+        replies.start(QueryKind::SupportPlayers, Instant::now());
+        whisper(&mut replies, "Failed: /support_players");
+        assert!(replies.error.is_some());
+        assert!(replies.waiting().is_none());
     }
 
     #[test]

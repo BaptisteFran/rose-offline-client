@@ -3,8 +3,8 @@ use std::f32::consts::FRAC_PI_2;
 use bevy::{
     asset::LoadState,
     prelude::{
-        AssetServer, Assets, Component, Deref, DerefMut, Entity, EventWriter, Handle, Query, Res,
-        Transform,
+        AssetServer, Assets, Component, Deref, DerefMut, Entity, EventWriter, Handle, Parent,
+        Query, Res, Transform, Without,
     },
     reflect::Reflect,
     render::mesh::skinning::SkinnedMesh,
@@ -13,8 +13,49 @@ use bevy::{
 
 use crate::{
     animation::{AnimationFrameEvent, AnimationState, ZmoAsset},
+    components::CharacterModel,
     resources::GameData,
 };
+use rose_data::CharacterMotionAction;
+
+#[derive(Component)]
+pub(crate) struct AnimatedAccessory {
+    pub avatar_root: Entity,
+    pub motions: [Handle<ZmoAsset>; 3],
+}
+
+// Animation indices on the wearer depend on the equipped weapon. Compare the
+// resolved clips so a weapon change immediately selects the correct gait.
+pub(super) fn sync_accessory_motion(
+    parents: Query<&Parent>,
+    wearers: Query<(&CharacterModel, &SkeletalAnimation), Without<AnimatedAccessory>>,
+    mut accessories: Query<(&AnimatedAccessory, &mut SkeletalAnimation)>,
+) {
+    for (accessory, mut active) in &mut accessories {
+        let wearer = parents
+            .get(accessory.avatar_root)
+            .ok()
+            .and_then(|parent| wearers.get(parent.get()).ok());
+        let (index, speed) = match wearer {
+            Some((model, motion))
+                if motion.motion() == &model.action_motions[CharacterMotionAction::Walk] =>
+            {
+                (1, motion.animation_speed())
+            }
+            Some((model, motion))
+                if motion.motion() == &model.action_motions[CharacterMotionAction::Run] =>
+            {
+                (2, motion.animation_speed())
+            }
+            _ => (0, 1.0),
+        };
+        let clip = &accessory.motions[index];
+        if active.motion() != clip {
+            *active = SkeletalAnimation::repeat(clip.clone(), None);
+        }
+        active.set_animation_speed(speed);
+    }
+}
 
 #[derive(Component, Reflect, Deref, DerefMut)]
 pub struct SkeletalAnimation(AnimationState);
@@ -35,7 +76,12 @@ impl SkeletalAnimation {
 }
 
 pub fn skeletal_animation_system(
-    mut query_animations: Query<(Entity, &mut SkeletalAnimation, Option<&SkinnedMesh>)>,
+    mut query_animations: Query<(
+        Entity,
+        &mut SkeletalAnimation,
+        Option<&SkinnedMesh>,
+        Option<&AnimatedAccessory>,
+    )>,
     mut query_transform: Query<&mut Transform>,
     mut animation_frame_events: EventWriter<AnimationFrameEvent>,
     motion_assets: Res<Assets<ZmoAsset>>,
@@ -43,7 +89,7 @@ pub fn skeletal_animation_system(
     game_data: Res<GameData>,
     time: Res<Time>,
 ) {
-    for (entity, mut skeletal_animation, skinned_mesh) in query_animations.iter_mut() {
+    for (entity, mut skeletal_animation, skinned_mesh, accessory) in query_animations.iter_mut() {
         if skeletal_animation.completed() {
             continue;
         }
@@ -66,13 +112,15 @@ pub fn skeletal_animation_system(
         let animation = &mut skeletal_animation.0;
         animation.advance(zmo_asset, &time);
 
-        animation.iter_animation_events(zmo_asset, |event_id| {
-            if let Some(flags) = game_data.animation_event_flags.get(event_id as usize) {
-                if !flags.is_empty() {
-                    animation_frame_events.send(AnimationFrameEvent::new(entity, *flags));
+        if accessory.is_none() {
+            animation.iter_animation_events(zmo_asset, |event_id| {
+                if let Some(flags) = game_data.animation_event_flags.get(event_id as usize) {
+                    if !flags.is_empty() {
+                        animation_frame_events.send(AnimationFrameEvent::new(entity, *flags));
+                    }
                 }
-            }
-        });
+            });
+        }
 
         let Some(skinned_mesh) = skinned_mesh else {
             continue;
@@ -115,6 +163,59 @@ pub fn skeletal_animation_system(
                     bone_transform.rotation = rotation;
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::{
+        asset::HandleId,
+        prelude::{App, BuildWorldChildren, Update},
+    };
+    use rose_game_common::components::CharacterGender;
+
+    #[test]
+    fn equipped_accessory_tracks_movement_but_idles_during_other_actions() {
+        let mut app = App::new();
+        app.add_systems(Update, sync_accessory_motion);
+        let clip = || Handle::weak(HandleId::random::<ZmoAsset>());
+        let mut model = CharacterModel {
+            gender: CharacterGender::Male,
+            action_motions: Default::default(),
+            model_parts: Default::default(),
+        };
+        let walk = clip();
+        let run = clip();
+        model.action_motions[CharacterMotionAction::Walk] = walk.clone();
+        model.action_motions[CharacterMotionAction::Run] = run.clone();
+        let actor = app.world.spawn(model).id();
+        let avatar_root = app.world.spawn_empty().id();
+        app.world.entity_mut(actor).add_child(avatar_root);
+        let motions = [clip(), clip(), clip()];
+        let accessory = app
+            .world
+            .spawn((
+                AnimatedAccessory {
+                    avatar_root,
+                    motions: motions.clone(),
+                },
+                SkeletalAnimation::repeat(motions[0].clone(), None),
+            ))
+            .id();
+        for (action, slot, speed) in [(walk, 1, 1.25), (run, 2, 1.5), (clip(), 0, 1.0)] {
+            app.world.entity_mut(actor).insert(
+                SkeletalAnimation::repeat(action, None).with_animation_speed(if slot == 0 {
+                    2.0
+                } else {
+                    speed
+                }),
+            );
+            app.update();
+            let active = app.world.get::<SkeletalAnimation>(accessory).unwrap();
+            assert_eq!(active.motion(), &motions[slot]);
+            assert_eq!(active.animation_speed(), speed);
         }
     }
 }

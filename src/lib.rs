@@ -45,6 +45,7 @@ pub mod effect_loader;
 pub mod events;
 pub mod exe_resource_loader;
 pub mod model_loader;
+mod player_audit;
 pub mod protocol;
 pub mod render;
 pub mod resources;
@@ -789,6 +790,8 @@ fn run_client(
         .add_event::<ZoneEvent>()
         .add_event::<UiSoundEvent>();
 
+    player_audit::install(&mut app);
+
     app.add_systems(
         PostUpdate,
         (apply_deferred,).in_set(GameStages::ZoneChangeFlush),
@@ -1075,11 +1078,17 @@ fn run_client(
             client_entity_event_system.before(spawn_effect_system),
             use_item_event_system.before(spawn_effect_system),
             status_effect_system,
+            systems::stealth_system::stealth_visibility_system.before(GameSystemSets::Ui),
             passive_recovery_system,
             quest_trigger_system,
             sound_trigger_system,
         )
             .run_if(in_state(AppState::Game)),
+    );
+
+    app.add_systems(
+        PostUpdate,
+        systems::stealth_system::stealth_model_opacity_system.run_if(in_state(AppState::Game)),
     );
 
     app.add_systems(

@@ -62,6 +62,7 @@ use damage_digit_material::DamageDigitMaterialPlugin;
 use damage_digit_pipeline::DamageDigitRenderPlugin;
 use effect_mesh_material::EffectMeshMaterialPlugin;
 use object_material::ObjectMaterialPlugin;
+pub(crate) use object_material::RefinedPart;
 use particle_material::ParticleMaterialPlugin;
 use particle_pipeline::ParticleRenderPlugin;
 use sky_material::SkyMaterialPlugin;
@@ -94,3 +95,6 @@ impl Plugin for RoseRenderPlugin {
         ));
     }
 }
+
+#[cfg(all(test, not(feature = "packed-assets")))]
+mod refinement_test;

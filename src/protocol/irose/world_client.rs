@@ -8,7 +8,7 @@ use rose_game_common::{
         server::{ConnectionRequestError, CreateCharacterError, ServerMessage},
     },
 };
-use rose_network_common::{Connection, Packet, PacketCodec};
+use rose_network_common::{Packet, PacketCodec};
 use rose_network_irose::{
     world_client_packets::{
         PacketClientCharacterList, PacketClientClanCommand, PacketClientConnectRequest,
@@ -22,7 +22,7 @@ use rose_network_irose::{
     ClientPacketCodec, IROSE_112_TABLE,
 };
 
-use crate::protocol::{ProtocolClient, ProtocolClientError};
+use crate::protocol::{AuditedConnection, ProtocolClient, ProtocolClientError};
 
 pub struct WorldClient {
     server_address: crate::protocol::ServerEndpoint,
@@ -131,7 +131,7 @@ impl WorldClient {
 
     async fn handle_client_message(
         &self,
-        connection: &mut Connection<'_>,
+        connection: &mut AuditedConnection<'_>,
         message: ClientMessage,
     ) -> Result<(), anyhow::Error> {
         match message {
@@ -202,12 +202,7 @@ impl WorldClient {
                     }))
                     .await?
             }
-            unimplemented => {
-                log::info!(
-                    "Unimplemented WorldClient ClientMessage {:?}",
-                    unimplemented
-                );
-            }
+            _ => log::debug!("Unsupported client message on the world connection"),
         }
         Ok(())
     }

@@ -1903,6 +1903,7 @@ fn spawn_object(
                     skinned: zsc_material.is_skin,
                     lightmap_uv_offset,
                     lightmap_uv_scale,
+                    opacity: 1.0,
                 });
 
                 render_assets.render_only.push(handle.clone_untyped());

@@ -1,12 +1,10 @@
 use std::sync::Arc;
 
-#[cfg(feature = "rmlui")]
-use bevy::prelude::ResMut;
 use bevy::{
     ecs::system::SystemParam,
     input::keyboard::ScanCode,
     math::Vec3Swizzles,
-    prelude::{Entity, EventReader, Input, KeyCode, Local, Query, Res, With},
+    prelude::{Entity, EventReader, Events, Input, KeyCode, Local, Query, Res, ResMut, With},
     window::{CursorGrabMode, PrimaryWindow, Window},
 };
 use bevy_egui::{egui, EguiContext};
@@ -15,6 +13,7 @@ use rose_file_readers::{ConFile, ConMessageType, LtbFile};
 use crate::{
     components::{ClientEntityName, PlayerCharacter, Position},
     events::ConversationDialogEvent,
+    player_audit::{self, LocalPlayerAction},
     scripting::{
         lua4::{Lua4Function, Lua4VM, Lua4VMError, Lua4VMRustClosures, Lua4Value},
         LuaGameConstants, LuaGameFunctions, LuaQuestFunctions, LuaUserValueEntity,
@@ -421,6 +420,7 @@ pub struct ConversationUi<'w, 's> {
     windows: Res<'w, UiStateWindows>,
     config: Res<'w, Config>,
     input: Local<'s, InputPage>,
+    audit: Option<ResMut<'w, Events<LocalPlayerAction>>>,
     #[cfg(feature = "rmlui")]
     rml: Option<ResMut<'w, RmlUiPort>>,
     #[cfg(feature = "rmlui")]
@@ -480,6 +480,7 @@ pub fn conversation_dialog_system(
     if current.as_ref().is_some_and(|dialog| {
         dialog.player_entity != player_entity || !in_range(dialog.owner_entity)
     }) {
+        player_audit::record(&mut ui.audit, "dialog_close.conversation");
         *current = None;
     }
 
@@ -497,7 +498,9 @@ pub fn conversation_dialog_system(
             ConversationDialogEvent::OpenNpcDialog(entity, path) => (Some(*entity), path),
             ConversationDialogEvent::OpenEventDialog(path) => (None, path),
         };
-        *current = None;
+        if current.take().is_some() {
+            player_audit::record(&mut ui.audit, "dialog_close.conversation");
+        }
         if !in_range(owner_entity) {
             continue;
         }
@@ -510,6 +513,9 @@ pub fn conversation_dialog_system(
                     player_entity,
                     owner_entity,
                 );
+                if current.is_some() {
+                    player_audit::record(&mut ui.audit, "dialog_open.conversation");
+                }
                 *context.function_context.conversation_owner = None;
             }
             Err(error) => log::debug!(target: "con", "Cannot load conversation {path:?}: {error}"),
@@ -590,6 +596,7 @@ pub fn conversation_dialog_system(
         match choice {
             DialogChoice::Close => *current = None,
             DialogChoice::Reply(index) => {
+                player_audit::record(&mut ui.audit, "conversation.reply");
                 *context.function_context.conversation_owner = dialog.owner_entity;
                 let keep_open = dialog.choose(index, &mut context);
                 *context.function_context.conversation_owner = None;
@@ -597,6 +604,9 @@ pub fn conversation_dialog_system(
                     *current = None;
                 }
             }
+        }
+        if current.is_none() {
+            player_audit::record(&mut ui.audit, "dialog_close.conversation");
         }
     }
     #[cfg(feature = "rmlui")]

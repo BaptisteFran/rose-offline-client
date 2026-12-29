@@ -10,7 +10,7 @@ use rose_game_common::{
         },
     },
 };
-use rose_network_common::{Connection, Packet, PacketCodec};
+use rose_network_common::{Packet, PacketCodec};
 use rose_network_irose::{
     login_client_packets::{
         PacketClientChannelList, PacketClientConnect, PacketClientLoginRequest,
@@ -23,7 +23,7 @@ use rose_network_irose::{
     ClientPacketCodec, IROSE_112_TABLE,
 };
 
-use crate::protocol::{ProtocolClient, ProtocolClientError};
+use crate::protocol::{AuditedConnection, ProtocolClient, ProtocolClientError};
 
 const LOGIN_RIGHT_ADMIN: u16 = 0x001;
 const LOGIN_RIGHT_SUPPORT: u16 = 0x002;
@@ -151,7 +151,7 @@ impl LoginClient {
 
     async fn handle_client_message(
         &self,
-        connection: &mut Connection<'_>,
+        connection: &mut AuditedConnection<'_>,
         message: ClientMessage,
     ) -> Result<(), anyhow::Error> {
         match message {

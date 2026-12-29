@@ -50,7 +50,6 @@ pub(super) struct View {
     rates: RateForm,
     commands: CommandForm,
     support_teleport: SupportTeleportForm,
-    support_kick_target: String,
 }
 
 pub(super) struct GameCatalogs<'a> {
@@ -61,24 +60,36 @@ pub(super) struct GameCatalogs<'a> {
 }
 
 impl View {
-    pub(super) fn draw_support(&mut self, form: &mut impl Form) -> Option<Command> {
-        form.group(Group::Details, |form| {
-            let teleport = self.support_teleport.draw(form);
-
-            form.title("Players");
-            form.labeled_text(
-                "support-kick-target",
-                "Exact character name",
-                &mut self.support_kick_target,
-                SUPPORT_KICK_NAME_BYTES,
+    pub(super) fn draw_support(
+        &mut self,
+        form: &mut impl Form,
+        catalogs: Option<&GameCatalogs<'_>>,
+        replies: &Replies,
+    ) -> Option<Command> {
+        form.group(Group::Columns, |form| {
+            let refresh = self.players.draw_list(
+                form,
+                catalogs.map(|catalogs| catalogs.game),
+                replies,
+                QueryKind::SupportPlayers,
             );
-            let kick = Command::support_kick(&self.support_kick_target);
-            let kick = if form.button("support-kick", "Kick player", kick.is_some()) {
-                kick
-            } else {
-                None
-            };
-            teleport.or(kick)
+            let request = form.group(Group::Details, |form| {
+                let teleport = self.support_teleport.draw(form);
+                form.title("Players");
+                form.labeled_text(
+                    "support-kick-target",
+                    "Exact character name",
+                    &mut self.players.target,
+                    SUPPORT_KICK_NAME_BYTES,
+                );
+                let kick = Command::support_kick(&self.players.target);
+                if form.button("support-kick", "Kick player", kick.is_some()) {
+                    kick
+                } else {
+                    teleport
+                }
+            });
+            refresh.or(request)
         })
     }
 
@@ -158,9 +169,102 @@ impl SupportTeleportForm {
     }
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum PlayerColumn {
+    #[default]
+    Name,
+    Level,
+    Job,
+}
+
+#[derive(Default)]
+struct PlayerSort {
+    column: PlayerColumn,
+    descending: bool,
+}
+
+impl PlayerSort {
+    fn select(&mut self, column: PlayerColumn) {
+        self.descending = if self.column == column {
+            !self.descending
+        } else {
+            column == PlayerColumn::Level
+        };
+        self.column = column;
+    }
+
+    fn draw(&mut self, form: &mut impl Form) -> bool {
+        use PlayerColumn::*;
+        let clicked = form.group(Group::Actions, |form| {
+            let mut clicked = None;
+            // The bundled Ubuntu and Tahoma faces lack the up/down arrows.
+            for (column, id, label, ascending, descending) in [
+                (Name, "sort-name", "Name", "Name A-Z", "Name Z-A"),
+                (Level, "sort-level", "Level", "Level asc.", "Level desc."),
+                (Job, "sort-job", "Job", "Job A-Z", "Job Z-A"),
+            ] {
+                let label = if self.column != column {
+                    label
+                } else if self.descending {
+                    descending
+                } else {
+                    ascending
+                };
+                if form.button(id, label, true) {
+                    clicked = Some(column);
+                }
+            }
+            clicked
+        });
+        if let Some(column) = clicked {
+            self.select(column);
+        }
+        clicked.is_some()
+    }
+
+    fn sort(&self, rows: &mut [PlayerRow]) {
+        rows.sort_unstable_by(|a, b| {
+            let primary = match self.column {
+                PlayerColumn::Name => a.name_key.cmp(&b.name_key),
+                PlayerColumn::Level => a.level.cmp(&b.level),
+                PlayerColumn::Job => a.job_key.cmp(&b.job_key),
+            };
+            (if self.descending {
+                primary.reverse()
+            } else {
+                primary
+            })
+            .then_with(|| a.name_key.cmp(&b.name_key))
+            .then_with(|| a.name.cmp(&b.name))
+        });
+    }
+}
+
+struct PlayerRow {
+    name: String,
+    name_key: String,
+    level: u32,
+    job_key: String,
+    label: String,
+}
+
+impl PlayerRow {
+    fn new(name: &str, level: u32, job: &str) -> Self {
+        Self {
+            name: name.into(),
+            name_key: name.to_ascii_lowercase(),
+            level,
+            job_key: job.to_lowercase(),
+            label: format!("{name} · Level {level} · {job}"),
+        }
+    }
+}
+
 struct PlayerForm {
     target: String,
     filter: String,
+    sort: PlayerSort,
+    rows: Vec<PlayerRow>,
     action: PlayerAction,
     days: u16,
 }
@@ -170,6 +274,8 @@ impl Default for PlayerForm {
         Self {
             target: String::new(),
             filter: String::new(),
+            sort: PlayerSort::default(),
+            rows: Vec::new(),
             action: PlayerAction::Kick,
             days: 1,
         }
@@ -177,6 +283,78 @@ impl Default for PlayerForm {
 }
 
 impl PlayerForm {
+    fn draw_list(
+        &mut self,
+        form: &mut impl Form,
+        game: Option<&GameData>,
+        replies: &Replies,
+        query: QueryKind,
+    ) -> Option<Command> {
+        form.group(Group::Catalog, |form| {
+            if refresh(
+                form,
+                replies,
+                query,
+                "refresh-players",
+                "Refresh connected players",
+            ) {
+                self.target.clear();
+                self.rows.clear();
+                return Some(Command::Query(query));
+            }
+            let snapshot = replies.players.as_ref()?;
+            let counts = &snapshot.counts;
+            form.title(&format!("Connected players: {}", counts.total));
+            if query == QueryKind::Players {
+                form.note(&format!(
+                    "Distinct IPs: {} · Shared-IP sessions: {} · Unknown IP: {}",
+                    counts.distinct_ips, counts.shared_ip_sessions, counts.unknown_ip_sessions
+                ));
+            }
+            if snapshot.rows.is_empty() {
+                return None;
+            }
+            form.text(
+                "player-filter",
+                "Filter by character name",
+                &mut self.filter,
+                usize::MAX,
+            );
+            let changed = self.sort.draw(form);
+            let load = self.rows.is_empty();
+            // Resolve labels once per manual refresh. Neither UI needs to sort every frame.
+            if load {
+                self.rows.extend(snapshot.rows.iter().map(|(name, player)| {
+                    let job = game.map_or("", |game| game.string_database.get_job_name(player.job));
+                    if job.is_empty() {
+                        PlayerRow::new(name.as_str(), player.level, &format!("Job #{}", player.job))
+                    } else {
+                        PlayerRow::new(name.as_str(), player.level, job)
+                    }
+                }));
+            }
+            if load || changed {
+                self.sort.sort(&mut self.rows);
+            }
+            let needle = self.filter.trim().to_ascii_lowercase();
+            let rows: Vec<_> = self
+                .rows
+                .iter()
+                .filter(|row| row.name_key.contains(&needle))
+                .collect();
+            if let Some(index) = form.list(
+                "players",
+                &rows,
+                "No players match.",
+                |row| self.target == row.name,
+                |row| (row.name.clone(), row.label.clone()),
+            ) {
+                self.target.clone_from(&rows[index].name);
+            }
+            None
+        })
+    }
+
     fn draw(
         &mut self,
         form: &mut impl Form,
@@ -184,61 +362,7 @@ impl PlayerForm {
         replies: &Replies,
     ) -> Option<Command> {
         form.group(Group::Columns, |form| {
-            let refresh = form.group(Group::Catalog, |form| {
-                let requested = refresh(
-                    form,
-                    replies,
-                    QueryKind::Players,
-                    "refresh-players",
-                    "Refresh connected players",
-                );
-                if let Some(snapshot) = &replies.players {
-                    let counts = &snapshot.counts;
-                    form.title(&format!("Connected players: {}", counts.total));
-                    form.note(&format!(
-                        "Distinct IPs: {} · Shared-IP sessions: {} · Unknown IP: {}",
-                        counts.distinct_ips, counts.shared_ip_sessions, counts.unknown_ip_sessions
-                    ));
-                    if !snapshot.rows.is_empty() {
-                        form.text(
-                            "player-filter",
-                            "Filter by character name",
-                            &mut self.filter,
-                            usize::MAX,
-                        );
-                        let needle = self.filter.trim().to_ascii_lowercase();
-                        let rows: Vec<_> = snapshot
-                            .rows
-                            .iter()
-                            .filter(|(name, _)| {
-                                name.as_str().to_ascii_lowercase().contains(&needle)
-                            })
-                            .collect();
-                        if let Some(index) = form.list(
-                            "players",
-                            &rows,
-                            "No players match.",
-                            |(name, _)| self.target == name.as_str(),
-                            |(name, player)| {
-                                let name = name.as_str();
-                                let job = game.string_database.get_job_name(player.job);
-                                let job = if job.is_empty() {
-                                    format!("Job #{}", player.job)
-                                } else {
-                                    job.to_string()
-                                };
-                                (
-                                    name.into(),
-                                    format!("{name} · Level {} · {job}", player.level),
-                                )
-                            },
-                        ) {
-                            self.target = rows[index].0.as_str().into();
-                        }
-                    }
-                }
-                requested
-            });
+            let refresh = self.draw_list(form, Some(game), replies, QueryKind::Players);
             let request = form.group(Group::Details, |form| {
                 form.text(
                     "player-target",
@@ -280,12 +404,7 @@ impl PlayerForm {
                     None
                 }
             });
-            if refresh {
-                self.target.clear();
-                Some(Command::Query(QueryKind::Players))
-            } else {
-                request
-            }
+            refresh.or(request)
         })
     }
 }
@@ -689,6 +808,100 @@ fn choose_tokens(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn admin_egui_sorts_and_filters_the_current_reply_locally() {
+        let mut replies = Replies::default();
+        replies.start(QueryKind::Players, std::time::Instant::now());
+        for text in [
+            "Success: /players",
+            "PLAYER_COUNT|2|2|0|0",
+            "PLAYER|Beta|100|111",
+            "PLAYER|alpha|9|211",
+        ] {
+            replies.receive(&crate::events::ChatboxEvent::Whisper(
+                "SERVER".into(),
+                text.into(),
+            ));
+        }
+        let ctx = egui::Context::default();
+        let frame = |players: &mut PlayerForm, events| {
+            ctx.run(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        assert!(players
+                            .draw_list(ui, None, &replies, QueryKind::Players)
+                            .is_none());
+                    });
+                },
+            )
+        };
+        let mut players = PlayerForm::default();
+        let output = frame(&mut players, vec![]);
+        let pos = output
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.1 {
+                egui::Shape::Text(text) if text.galley.text() == "Level" => {
+                    Some(text.visual_bounding_rect().center())
+                }
+                _ => None,
+            })
+            .unwrap();
+        let click = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        assert_eq!(players.rows[0].name, "alpha");
+        frame(
+            &mut players,
+            vec![egui::Event::PointerMoved(pos), click(true), click(false)],
+        );
+        assert_eq!(players.rows[0].name, "Beta");
+        players.filter = "ALP".into();
+        let output = frame(&mut players, vec![]);
+        let shows = |prefix: &str| {
+            output.shapes.iter().any(|shape| match &shape.1 {
+                egui::Shape::Text(text) => text.galley.text().starts_with(prefix),
+                _ => false,
+            })
+        };
+        assert!(shows("Level desc."));
+        assert!(shows("alpha · Level 9 · Job #211"));
+        assert!(!shows("Beta"));
+    }
+
+    #[test]
+    fn player_sort_uses_numeric_levels_displayed_jobs_and_name_ties() {
+        use PlayerColumn::*;
+        let mut rows = [
+            PlayerRow::new("Zoey", 9, "Knight"),
+            PlayerRow::new("arthur", 100, "mage"),
+            PlayerRow::new("Blake", 100, "Knight"),
+        ];
+        let mut sort = PlayerSort::default();
+        for (click, expected) in [
+            (None, ["arthur", "Blake", "Zoey"]),
+            (Some(Name), ["Zoey", "Blake", "arthur"]),
+            (Some(Level), ["arthur", "Blake", "Zoey"]),
+            (Some(Level), ["Zoey", "arthur", "Blake"]),
+            (Some(Job), ["Blake", "Zoey", "arthur"]),
+            (Some(Job), ["arthur", "Blake", "Zoey"]),
+            (Some(Name), ["arthur", "Blake", "Zoey"]),
+        ] {
+            if let Some(column) = click {
+                sort.select(column);
+            }
+            sort.sort(&mut rows);
+            assert_eq!(rows.each_ref().map(|row| row.name.as_str()), expected);
+        }
+    }
 
     #[test]
     fn support_teleport_form_validates_zone_and_paired_map_coordinates() {

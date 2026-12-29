@@ -56,7 +56,7 @@ mod ui_window_sound_system;
 mod ui_window_system;
 pub mod widgets;
 
-#[derive(Default, Resource)]
+#[derive(Clone, Default, Resource)]
 pub struct UiStateWindows {
     pub character_info_open: bool,
     pub achievement_titles_open: bool,

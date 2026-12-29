@@ -29,9 +29,11 @@ mod replies;
 mod rml;
 
 use catalogs::MapAssets;
-use command::{Command, Policy, Prepared};
+use command::{Command, Policy, Prepared, QueryKind};
 use panel::{GameCatalogs, View};
 use replies::Replies;
+
+pub(crate) const SUPPORT_ROSTER_SENDER: &str = "Support Panel";
 
 pub(crate) fn install(app: &mut App) {
     app.init_resource::<AdminPanel>()
@@ -65,7 +67,7 @@ impl PanelMode {
     fn menu_label(self) -> &'static str {
         match self {
             Self::Admin => "Admin",
-            Self::Support => "Support Panel",
+            Self::Support => SUPPORT_ROSTER_SENDER,
         }
     }
 }
@@ -224,7 +226,10 @@ impl AdminPanel {
                     active.mode == PanelMode::Support && matches!(command, Command::MoveMap(..));
                 if active.mode == PanelMode::Support
                     && !support_teleport
-                    && !matches!(command, Command::SupportKick(_))
+                    && !matches!(
+                        command,
+                        Command::SupportKick(_) | Command::Query(QueryKind::SupportPlayers)
+                    )
                 {
                     return;
                 }
@@ -282,7 +287,8 @@ impl AdminPanel {
         if let Some(query) = query {
             self.replies.start(query, now);
         }
-        self.feedback = Some("Sent to the game server. See game chat for command feedback.");
+        self.feedback = (query != Some(QueryKind::SupportPlayers))
+            .then_some("Sent to the game server. See game chat for command feedback.");
     }
 }
 
@@ -454,7 +460,9 @@ fn ui_system(
             let request = if panel.is_support() {
                 ui.strong("Commands");
                 ui.separator();
-                panel.view.draw_support(ui)
+                panel
+                    .view
+                    .draw_support(ui, catalogs.as_ref(), &panel.replies)
             } else if let Some(catalogs) = catalogs.as_ref() {
                 panel.view.draw(ui, &mut egui, catalogs, &panel.replies)
             } else {

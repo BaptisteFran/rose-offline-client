@@ -252,7 +252,13 @@ fn run_worker(
 }
 
 async fn fetch_image(client: &Client, url: Url) -> Option<Image> {
-    let mut response = client.get(url).send().await.ok()?;
+    let response = client.get(url).send().await;
+    log::info!(
+        target: "player_audit",
+        "event=server_call platform=native service=http method=GET route=clan_mark status={}",
+        response.as_ref().map_or(0, |response| response.status().as_u16()),
+    );
+    let mut response = response.ok()?;
     if response.status() != StatusCode::OK
         || response
             .content_length()

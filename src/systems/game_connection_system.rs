@@ -336,6 +336,8 @@ pub fn game_connection_system(
                         team,
                         health_points,
                         mana_points,
+                        // The player entity is reused across zone handoffs.
+                        PendingDamageList::default(),
                     ));
 
                     if health_points.hp > 0 {
@@ -1174,10 +1176,15 @@ pub fn game_connection_system(
                         let mut updated_hp = None;
                         let mut updated_mp = None;
 
-                        // Clear StatusEffects for status effects which do not exist in the packet
+                        // Stealth visibility also comes from the authoritative status flags.
                         if let Some(mut status_effects) = entity_mut.get_mut::<StatusEffects>() {
                             for (status_effect_type, active) in update_status_effects.iter() {
-                                if active.is_some() {
+                                if let Some(active) = active {
+                                    if status_effect_type == StatusEffectType::Disguise
+                                        && status_effects.active[status_effect_type].is_none()
+                                    {
+                                        status_effects.active[status_effect_type] = Some(active.clone());
+                                    }
                                     continue;
                                 }
 
@@ -2852,7 +2859,7 @@ mod tests {
                     .app
                     .world
                     .spawn((
-                        ClientEntity::new(ATTACKER_ID, ClientEntityType::Monster),
+                        ClientEntity::new(ATTACKER_ID, ClientEntityType::Character),
                         Command::with_stop(),
                     ))
                     .id();
@@ -2880,6 +2887,19 @@ mod tests {
                     })
                     .unwrap();
                 self.app.update();
+            }
+
+            fn attack(&self, defender_entity_id: ClientEntityId) {
+                self.server_tx
+                    .send(ServerMessage::AttackEntity {
+                        entity_id: ATTACKER_ID,
+                        target_entity_id: defender_entity_id,
+                        distance: 0,
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0,
+                    })
+                    .unwrap();
             }
 
             fn damage(
@@ -2986,6 +3006,7 @@ mod tests {
         #[test]
         fn queued_death_retains_player_identity_after_timeout() {
             let mut fixture = Fixture::new();
+            fixture.attack(PLAYER_ID);
             fixture.damage(PLAYER_ID, true, false);
             fixture.app.update();
 
@@ -3002,6 +3023,91 @@ mod tests {
                 .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs(6)));
             fixture.app.update();
             fixture.assert_dead_player_is_joined();
+        }
+
+        #[test]
+        fn pvp_kill_resolves_when_server_stop_cancels_the_attack() {
+            let mut fixture = Fixture::new();
+            let remote_id = ClientEntityId(3);
+            let world = &mut fixture.app.world;
+            let remote = world
+                .spawn((
+                    ClientEntity::new(remote_id, ClientEntityType::Character),
+                    HealthPoints::new(100),
+                    PendingDamageList::default(),
+                ))
+                .id();
+            world
+                .resource_mut::<ClientEntityList>()
+                .add(remote_id, remote);
+
+            for defender_id in [PLAYER_ID, remote_id] {
+                fixture.attack(defender_id);
+                fixture.damage(defender_id, false, false);
+                fixture.damage(defender_id, true, false);
+                fixture
+                    .server_tx
+                    .send(ServerMessage::StopMoveEntity {
+                        entity_id: ATTACKER_ID,
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0,
+                    })
+                    .unwrap();
+                fixture.app.update();
+            }
+
+            fixture.assert_dead_player_is_joined();
+            let world = &fixture.app.world;
+            let remote_character = world.entity(remote);
+            assert!(remote_character.contains::<Dead>());
+            assert!(remote_character.get::<NextCommand>().unwrap().is_die());
+            assert_eq!(remote_character.get::<HealthPoints>().unwrap().hp, 0);
+            assert!(remote_character
+                .get::<PendingDamageList>()
+                .unwrap()
+                .is_empty());
+            assert_eq!(
+                world.resource::<ClientEntityList>().get(remote_id),
+                Some(remote)
+            );
+        }
+
+        #[test]
+        fn rejoin_discards_queued_damage_from_before_the_teleport() {
+            let mut fixture = Fixture::new();
+            fixture.attack(PLAYER_ID);
+            fixture.damage(PLAYER_ID, true, false);
+            fixture.app.update();
+            assert!(fixture
+                .app
+                .world
+                .get::<PendingDamageList>(fixture.player)
+                .unwrap()
+                .has_fatal_damage());
+
+            fixture
+                .server_tx
+                .send(ServerMessage::Teleport {
+                    entity_id: PLAYER_ID,
+                    zone_id: ZoneId::new(2).unwrap(),
+                    x: 100.0,
+                    y: 200.0,
+                    z: 0.0,
+                    run_mode: 1,
+                    ride_mode: 0,
+                })
+                .unwrap();
+            fixture.join(ClientEntityId(3), 30);
+            fixture
+                .app
+                .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs(6)));
+            fixture.app.update();
+
+            let player = fixture.app.world.entity(fixture.player);
+            assert!(!player.contains::<Dead>());
+            assert_eq!(player.get::<HealthPoints>().unwrap().hp, 30);
+            assert!(player.get::<PendingDamageList>().unwrap().is_empty());
         }
 
         #[test]
@@ -3798,6 +3904,27 @@ mod tests {
         server_tx.send(clear(ids[0]))?;
         app.update();
         assert!(app.world.get::<StatusEffects>(player).unwrap().active[slow].is_none());
+
+        let disguise = StatusEffectType::Disguise;
+        server_tx.send(effect(ids[0], ids[0], 1841, [true, false], false))?;
+        app.update();
+        let effects = app.world.get::<StatusEffects>(player).unwrap();
+        let active = effects.active[disguise].clone().unwrap();
+        assert_eq!(active.id.get(), 33);
+        assert!(effects.expire_times[disguise].is_some());
+
+        let mut status_effects = enum_map::EnumMap::default();
+        status_effects[disguise] = Some(active);
+        server_tx.send(ServerMessage::UpdateStatusEffects {
+            entity_id: ids[1],
+            status_effects,
+            updated_values: Vec::new(),
+        })?;
+        app.update();
+        assert!(app.world.get::<StatusEffects>(nearby).unwrap().active[disguise].is_some());
+        server_tx.send(clear(ids[1]))?;
+        app.update();
+        assert!(app.world.get::<StatusEffects>(nearby).unwrap().active[disguise].is_none());
         Ok(())
     }
 

@@ -4,8 +4,9 @@ use bevy::{
     input::{keyboard::ScanCode, Input},
     math::Vec3Swizzles,
     prelude::{
-        Camera3d, DetectChanges, Entity, EventReader, EventWriter, KeyCode, Local, MouseButton,
-        Query, Res, ResMut, Resource, State, Time, Transform, Vec2, Vec3, With, Without,
+        Camera3d, DetectChanges, Entity, EventReader, EventWriter, Events, KeyCode, Local,
+        MouseButton, Query, Res, ResMut, Resource, State, Time, Transform, Vec2, Vec3, With,
+        Without,
     },
     window::{CursorGrabMode, PrimaryWindow, Window, WindowFocused},
 };
@@ -18,6 +19,7 @@ use rose_game_common::{
 use crate::{
     components::{ClientEntity, ClientEntityType, Dead, PlayerCharacter, Position},
     events::{MoveDestinationEffectEvent, PlayerCommandEvent},
+    player_audit::{self, LocalPlayerAction},
     resources::{AppState, GameConnection, SelectedTarget},
     rmlui::RmlUiPort,
     save_config,
@@ -356,6 +358,7 @@ pub(crate) fn rosebrowser_controls_system(
     connection: Option<Res<GameConnection>>,
     app_state: Option<Res<State<AppState>>>,
     mut item_tap: Local<Option<ItemNameTap>>,
+    mut audit: Option<ResMut<Events<LocalPlayerAction>>>,
 ) {
     controls.pointer_blocked = true;
     controls.keyboard_blocked = true;
@@ -403,7 +406,9 @@ pub(crate) fn rosebrowser_controls_system(
         escape || right_click,
     );
     if right_click || changed_state {
-        controls.ground.cancel();
+        if controls.ground.cancel() && right_click {
+            player_audit::record(&mut audit, "target.ground_cancel");
+        }
     }
     if selected_target
         .selected
@@ -443,6 +448,7 @@ pub(crate) fn rosebrowser_controls_system(
         } else {
             let chat = keyboard_focus.into_iter().flatten().next();
             if controls.ground.cancel() {
+                player_audit::record(&mut audit, "target.ground_cancel");
                 // The web cancels aim before touching chat. egui already blurred it.
                 if let Some(chat) = chat.filter(|_| !windows.chat_hidden) {
                     ctx.memory_mut(|memory| memory.request_focus(chat));
@@ -478,6 +484,7 @@ pub(crate) fn rosebrowser_controls_system(
 
     if let Some(visible) = item_name_tap(&mut item_tap, &keyboard, &mouse) {
         if config.interface.item_names_always_visible != visible {
+            player_audit::record(&mut audit, "settings.change.gameplay");
             config.interface.item_names_always_visible = visible;
             save_config(&config, Path::new(&config.filesystem.config_path));
         }
@@ -516,6 +523,7 @@ pub(crate) fn rosebrowser_controls_system(
     if select_self {
         selected_target.selected = Some(player_entity);
     } else if select_next {
+        player_audit::record(&mut audit, "target.next_monster");
         let Ok(camera) = camera.get_single() else {
             return;
         };
@@ -574,9 +582,45 @@ pub(crate) struct WasdMovement {
     player: Option<Entity>,
     keys: DirectionKeys,
     last_move: Option<(Vec3, Duration)>,
+    input: Option<MovementInput>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MovementInput {
+    Keyboard,
+    Touch,
 }
 
 impl WasdMovement {
+    fn audit_input(
+        &mut self,
+        next: Option<MovementInput>,
+        audit: &mut Option<ResMut<Events<LocalPlayerAction>>>,
+    ) {
+        if self.input == next {
+            return;
+        }
+        if let Some(input) = self.input {
+            player_audit::record(
+                audit,
+                match input {
+                    MovementInput::Keyboard => "movement.keyboard_stop",
+                    MovementInput::Touch => "movement.touch_stop",
+                },
+            );
+        }
+        if let Some(input) = next {
+            player_audit::record(
+                audit,
+                match input {
+                    MovementInput::Keyboard => "movement.keyboard_start",
+                    MovementInput::Touch => "movement.touch_start",
+                },
+            );
+        }
+        self.input = next;
+    }
+
     fn destination(&mut self, now: Duration, position: Vec3, direction: Vec2) -> Option<Vec3> {
         if direction == Vec2::ZERO {
             // There is no separate stop packet in the native movement path.
@@ -609,6 +653,7 @@ pub(crate) fn rosebrowser_wasd_system(
     connection: Option<Res<GameConnection>>,
     mut commands: EventWriter<PlayerCommandEvent>,
     mut move_effect: EventWriter<MoveDestinationEffectEvent>,
+    mut audit: Option<ResMut<Events<LocalPlayerAction>>>,
 ) {
     controls.wasd_active = None;
     let Ok((player, position)) = player.get_single() else {
@@ -618,6 +663,7 @@ pub(crate) fn rosebrowser_wasd_system(
     if controls.mouse_command
         || connection.is_none_or(|connection| connection.client_message_tx.is_closed())
     {
+        state.audit_input(None, &mut audit);
         // Do not send a stop that would overwrite a newer click-to-move/attack.
         *state = WasdMovement::default();
         return;
@@ -653,6 +699,12 @@ pub(crate) fn rosebrowser_wasd_system(
     } else {
         (axes.x * right + axes.y * forward).normalize_or_zero()
     };
+    let active_input = (direction != Vec2::ZERO).then_some(if stick == Vec2::ZERO {
+        MovementInput::Keyboard
+    } else {
+        MovementInput::Touch
+    });
+    state.audit_input(active_input, &mut audit);
     let starting = state.last_move.is_none();
     if let Some(destination) = state.destination(time.elapsed(), position.position, direction) {
         commands.send(PlayerCommandEvent::Move(Position::new(destination), None));
