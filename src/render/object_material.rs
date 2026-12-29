@@ -530,7 +530,12 @@ impl Material for ObjectMaterial {
                         operation: BlendOperation::Add,
                     },
                     alpha: BlendComponent {
-                        src_factor: BlendFactor::SrcAlpha,
+                        // The refinement composite needs surface coverage, not alpha squared.
+                        src_factor: if key.bind_group_data.refine_mask {
+                            BlendFactor::One
+                        } else {
+                            BlendFactor::SrcAlpha
+                        },
                         dst_factor: BlendFactor::OneMinusSrcAlpha,
                         operation: BlendOperation::Add,
                     },

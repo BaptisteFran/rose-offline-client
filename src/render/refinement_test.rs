@@ -176,13 +176,22 @@ fn refinement_gpu() {
         ))
         .id();
 
-    // 100 + 100 * (1, 0.5, 0) * 8 * 15 / 255 * 1.30 at grade +9.
-    let lit = [161, 131, 100];
+    // At the +9 peak, 100 + 100 * (1, 0.5, 0) * 8 * 15 / 255 * 1.30 * 1.98
+    // stays below saturation on every channel.
+    let lit = [221, 161, 100];
     let plain = [100; 3];
     expect_pixel(&mut app, &image, lit);
     app.world.entity_mut(part).remove::<RefinedPart>();
     expect_pixel(&mut app, &image, plain);
     app.world.entity_mut(part).insert(RefinedPart);
+    expect_pixel(&mut app, &image, lit);
+
+    // Place the right edge at the viewport midpoint. The first pixel outside
+    // receives 6.1823 of the 16 samples after filtering at 1.39 spread. Its
+    // 8-bit blurred mask [47, 23, 0] gets the full 1.94 exterior gain.
+    app.world.get_mut::<Transform>(part).unwrap().translation.x = -0.5;
+    expect_pixel(&mut app, &image, [91, 45, 0]);
+    app.world.get_mut::<Transform>(part).unwrap().translation.x = 0.0;
     expect_pixel(&mut app, &image, lit);
 
     // A non-refined piece in front must occlude the refinement mask.

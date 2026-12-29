@@ -2,7 +2,7 @@
 
 @group(0) @binding(0) var linear_sampler: sampler;
 @group(0) @binding(1) var source: texture_2d<f32>;
-@group(0) @binding(2) var mip1: texture_2d<f32>;
+@group(0) @binding(2) var mask_or_mip1: texture_2d<f32>;
 @group(0) @binding(3) var mip2: texture_2d<f32>;
 @group(0) @binding(4) var mip3: texture_2d<f32>;
 @group(0) @binding(5) var mip4: texture_2d<f32>;
@@ -14,30 +14,45 @@ struct BloomPreset {
 };
 var<push_constant> bloom: BloomPreset;
 
-// zz_renderer_d3d::fill_glow_vb and blur_glow. Sampling at integer offsets
-// in the small destination map folds the linear downsample into the blur.
+// Shared tuning with RoseBrowser's refinement preview. Gain is the total
+// multiplier outside the silhouette, on top of the grade-scaled intensity.
+const REFINE_INTENSITY: f32 = 1.98;
+const REFINE_GAIN: f32 = 1.94;
+const REFINE_SPREAD: f32 = 1.39;
+
+// As in zz_renderer_d3d::fill_glow_vb and blur_glow, offsets use texels of
+// the small destination map. Linear sampling folds downsampling into the blur.
 fn refine_sample(uv: vec2<f32>, half_texel: vec2<f32>) -> vec3<f32> {
     let p = clamp(uv, half_texel, vec2<f32>(1.0) - half_texel);
     return textureSampleLevel(source, linear_sampler, p, 0.0).rgb;
 }
 
+// Rotate each offset in quarter turns to avoid streaks along thin blades.
+fn refine_group(uv: vec2<f32>, texel: vec2<f32>, offset: vec2<f32>) -> vec3<f32> {
+    let h = 0.5 * texel;
+    let a = offset * texel;
+    let b = vec2<f32>(-offset.y, offset.x) * texel;
+    return refine_sample(uv + a, h) + refine_sample(uv - a, h)
+        + refine_sample(uv + b, h) + refine_sample(uv - b, h);
+}
+
 @fragment
 fn refine_blur(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv;
-    let x = dpdx(uv);
-    let y = dpdy(uv);
-    let h = 0.5 * (abs(x) + abs(y));
-    let sum = refine_sample(uv + x, h) + refine_sample(uv - x, h)
-        + refine_sample(uv + y, h) + refine_sample(uv - y, h)
-        + refine_sample(uv + 2.0 * x, h) + refine_sample(uv - 2.0 * x, h)
-        + refine_sample(uv + 2.0 * y, h) + refine_sample(uv - 2.0 * y, h);
-    // Restore the mask normalization on top of INIT.LUA's D3D factor (15/255).
-    return vec4<f32>(sum * (1.30 * 15.0 / 255.0), 1.0);
+    let texel = fwidth(uv) * REFINE_SPREAD;
+    let sum = refine_group(uv, texel, vec2<f32>(0.42, 0.21))
+        + refine_group(uv, texel, vec2<f32>(0.98, -0.38))
+        + refine_group(uv, texel, vec2<f32>(0.89, 1.14))
+        + refine_group(uv, texel, vec2<f32>(1.91, 0.56));
+    // Restore the grade normalization before scaling the eight-tap baseline.
+    return vec4<f32>(sum * (8.0 / 16.0 * 1.30 * REFINE_INTENSITY * 15.0 / 255.0), 1.0);
 }
 
 @fragment
 fn refine_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
-    return textureSampleLevel(source, linear_sampler, in.uv, 0.0);
+    let halo = textureSampleLevel(source, linear_sampler, in.uv, 0.0).rgb;
+    let coverage = textureSampleLevel(mask_or_mip1, linear_sampler, in.uv, 0.0).a;
+    return vec4<f32>(halo * (1.0 + (REFINE_GAIN - 1.0) * (1.0 - coverage)), 1.0);
 }
 
 @fragment
@@ -75,7 +90,7 @@ fn bloom_vertical(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn bloom_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let color = textureSampleLevel(source, linear_sampler, in.uv, 0.0).rgb * 0.3125
-        + textureSampleLevel(mip1, linear_sampler, in.uv, 0.0).rgb * 0.25
+        + textureSampleLevel(mask_or_mip1, linear_sampler, in.uv, 0.0).rgb * 0.25
         + textureSampleLevel(mip2, linear_sampler, in.uv, 0.0).rgb * 0.1875
         + textureSampleLevel(mip3, linear_sampler, in.uv, 0.0).rgb * 0.15
         + textureSampleLevel(mip4, linear_sampler, in.uv, 0.0).rgb * 0.125;

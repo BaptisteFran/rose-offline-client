@@ -87,7 +87,7 @@ impl BloomLevel {
     fn parameters(self) -> [f32; 3] {
         match self {
             Self::Subtle => [0.35, 1.0, 0.92],
-            Self::Normal => [0.55, 1.0, 0.85],
+            Self::Normal => [0.93, 1.48, 0.85],
             Self::Strong => [0.75, 1.2, 0.82],
             Self::Intense => [1.0, 1.4, 0.78],
         }
@@ -484,6 +484,7 @@ impl Pass {
 struct GraphicsPipeline {
     color: BindGroupLayout,
     color_and_depth: BindGroupLayout,
+    refinement: BindGroupLayout,
     bloom_mips: BindGroupLayout,
     sampler: Sampler,
 }
@@ -524,6 +525,7 @@ impl FromWorld for GraphicsPipeline {
                 "graphics color and depth",
                 &[color, TextureSampleType::Depth],
             ),
+            refinement: layout("refinement glow and mask", &[color, color]),
             bloom_mips: layout("graphics bloom mips", &[color; BLOOM_MIPS]),
             sampler: device.create_sampler(&SamplerDescriptor {
                 label: Some("graphics linear sampler"),
@@ -571,6 +573,7 @@ impl SpecializedRenderPipeline for GraphicsPipeline {
 impl GraphicsPipeline {
     fn layout(&self, pass: Pass) -> &BindGroupLayout {
         match pass {
+            Pass::CompositeRefinement => &self.refinement,
             Pass::CompositeBloom => &self.bloom_mips,
             Pass::CelShade => &self.color_and_depth,
             _ => &self.color,
@@ -916,7 +919,7 @@ impl ViewNode for WorldEffectsNode {
                         load: LoadOp::Load,
                         store: true,
                     }),
-                    &[&refinement.blurred],
+                    &[&refinement.blurred, &refinement.mask],
                     &[],
                 );
             }
@@ -1036,7 +1039,7 @@ mod tests {
             .map(BloomLevel::parameters),
             [
                 [0.35, 1.0, 0.92],
-                [0.55, 1.0, 0.85],
+                [0.93, 1.48, 0.85],
                 [0.75, 1.2, 0.82],
                 [1.0, 1.4, 0.78]
             ]
