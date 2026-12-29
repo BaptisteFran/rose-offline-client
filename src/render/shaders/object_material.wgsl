@@ -1,5 +1,5 @@
 #import bevy_pbr::mesh_types Mesh, SkinnedMesh
-#import bevy_pbr::mesh_view_bindings view
+#import bevy_pbr::mesh_view_bindings view, globals
 #import bevy_pbr::mesh_bindings mesh
 #import bevy_pbr::mesh_functions mesh_position_local_to_world, mesh_normal_local_to_world, mesh_position_world_to_clip
 #import bevy_pbr::shadows fetch_directional_shadow
@@ -60,6 +60,10 @@ struct VertexOutput {
 #ifdef VERTEX_UVS_LIGHTMAP
     @location(3) lightmap_uv: vec2<f32>,
 #endif
+
+#ifdef REFINE_MASK
+    @location(4) refine_position: vec3<f32>,
+#endif
 };
 
 @vertex
@@ -85,6 +89,12 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     out.clip_position = mesh_position_world_to_clip(out.world_position);
 #endif
 
+#ifdef REFINE_MASK
+    // Undo the ZMS loader's axis conversion. Use bind-pose metres so the
+    // pattern follows the equipment through skinning and camera movement.
+    out.refine_position = vec3<f32>(vertex.position.x, -vertex.position.z, vertex.position.y);
+#endif
+
 #ifdef VERTEX_UVS
     out.uv = vertex.uv;
 #endif
@@ -104,6 +114,7 @@ struct StaticMeshMaterialData {
     lightmap_uv_scale: f32,
     opacity: f32,
     refine_colour: vec3<f32>,
+    refine_grade: f32,
 };
 
 const OBJECT_MATERIAL_FLAGS_ALPHA_MODE_OPAQUE: u32              = 1u;
@@ -123,6 +134,10 @@ struct FragmentInput {
 
 #ifdef VERTEX_UVS_LIGHTMAP
     @location(3) lightmap_uv: vec2<f32>,
+#endif
+
+#ifdef REFINE_MASK
+    @location(4) refine_position: vec3<f32>,
 #endif
 };
 
@@ -156,6 +171,24 @@ fn surface_alpha(texel: f32) -> f32 {
     return texel;
 }
 
+#ifdef REFINE_MASK
+// Same bind-pose motion as RoseBrowser refinemotion.js. The first crest
+// sweeps up the blade, followed by a winding filament from +4 and short
+// glints at its crossings from +7. Integer cycles per minute keep time seamless.
+fn refine_motion(p: vec3<f32>, grade: f32, seconds: f32) -> f32 {
+    let t = 6.2831853 * (0.25 + 0.05 * grade) * (seconds % 60.0);
+    let phase = dot(p, vec3<f32>(2.2, 1.4, 5.3)) - t;
+    let side = p.x * cos(phase) + p.y * sin(phase);
+    let wave = cos(phase + 4.0 * side);
+    let crest = smoothstep(0.25, 1.0, wave);
+    let swirl = 2.0 * phase + 29.0 * side + 0.7 * sin(18.0 * p.z - 3.0 * t);
+    let ribbon = smoothstep(0.65, 1.0, cos(swirl));
+    let glint = ribbon * smoothstep(0.88, 1.0, cos(3.0 * phase - 19.0 * side));
+    return 1.0 + (grade / 9.0) * (0.80 * crest - 0.30)
+        + max(grade - 3.0, 0.0) * (0.12 * ribbon - 0.020)
+        + max(grade - 6.0, 0.0) * 0.55 * glint;
+}
+
 // ZZ_GLOW_TEXTURE uses the diffuse map alone, without zone light or specular.
 @fragment
 fn refine_mask(in: FragmentInput) -> @location(0) vec4<f32> {
@@ -163,8 +196,13 @@ fn refine_mask(in: FragmentInput) -> @location(0) vec4<f32> {
     if (material.opacity < 1.0) {
         discard; // A disguised ally's translucent equipment must never glow.
     }
-    return vec4<f32>(texel.rgb * material.refine_colour, surface_alpha(texel.a));
+    var motion = 1.0;
+    if (material.refine_grade > 0.0) {
+        motion = refine_motion(in.refine_position, material.refine_grade, globals.time);
+    }
+    return vec4<f32>(texel.rgb * material.refine_colour * motion, surface_alpha(texel.a));
 }
+#endif
 
 @fragment
 fn fragment(in: FragmentInput) -> @location(0) vec4<f32> {

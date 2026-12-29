@@ -904,12 +904,11 @@ impl ModelLoader {
     ) -> Vec<Entity> {
         let model_list = self.get_model_list(character_info.gender, model_part);
         let model_id = index.id;
-        let refine_colour = refinement_colour(index, |grade| {
+        let refinement = refinement_glow(index, |grade| {
             self.item_database
                 .get_item_grade(grade)
                 .map(|row| row.glow_colour)
-        })
-        .map(|colour| colour * refinement_mask_weight(index.grade));
+        });
 
         let default_bone = model_part.default_bone_id(dummy_bone_offset);
         if let Some(item) = accessory_item(model_part, model_id) {
@@ -921,7 +920,7 @@ impl ModelLoader {
                 model_entity,
                 default_bone.and_then(|bone| skinned_mesh.joints.get(bone).copied()),
                 item,
-                refine_colour,
+                refinement,
             ) {
                 return parts;
             }
@@ -939,7 +938,7 @@ impl ModelLoader {
             dummy_bone_offset,
             matches!(model_part, CharacterModelPart::CharacterFace),
             &self.specular_image,
-            refine_colour,
+            refinement,
         );
 
         if matches!(model_part, CharacterModelPart::Weapon) {
@@ -1017,7 +1016,7 @@ impl ModelLoader {
         avatar_root: Entity,
         attachment: Option<Entity>,
         item: ItemReference,
-        refine_colour: Option<Vec3>,
+        refinement: Option<ObjectMaterialGlow>,
     ) -> Option<Vec<Entity>> {
         let attachment = attachment?;
         let graphic = self.item_database.get_base_item(item)?.field_model_index;
@@ -1071,7 +1070,7 @@ impl ModelLoader {
                 skeleton.bones.len(),
                 false,
                 &self.specular_image,
-                refine_colour,
+                refinement,
             ));
         }
         for &part in &parts {
@@ -1747,7 +1746,7 @@ fn spawn_model(
     dummy_bone_offset: usize,
     load_clip_faces: bool,
     specular_image: &Handle<Image>,
-    refine_colour: Option<Vec3>,
+    refinement: Option<ObjectMaterialGlow>,
 ) -> Vec<Entity> {
     let mut parts = Vec::new();
     let object = if let Some(object) = model_list.objects.get(model_id) {
@@ -1783,7 +1782,7 @@ fn spawn_model(
                 None
             },
             skinned: zsc_material.is_skin,
-            glow: refine_colour.map(ObjectMaterialGlow::Texture),
+            glow: refinement,
             ..Default::default()
         });
 
@@ -1796,7 +1795,7 @@ fn spawn_model(
             ComputedVisibility::default(),
         ));
 
-        if refine_colour.is_some() {
+        if refinement.is_some() {
             entity_commands.insert(RefinedPart);
         }
 
@@ -1845,21 +1844,28 @@ fn spawn_model(
 
 // Increase glow by 10% every three grades. Normalize the 8-bit mask
 // to the +9 peak, then restore the common gain in graphics_bloom.wgsl.
-fn refinement_mask_weight(grade: usize) -> f32 {
+fn refinement_mask_weight(grade: u8) -> f32 {
     (30 + grade.min(9)) as f32 / 39.0
 }
 
 // CObjAVT::CreateGradeEffect uses LIST_GRADE column 5 for every visible
 // submesh. An empty equipment slot or zero colour has no refinement pass.
-fn refinement_colour(
+pub(crate) fn refinement_glow(
     index: CharacterModelPartIndex,
     lookup: impl FnOnce(u8) -> Option<(f32, f32, f32)>,
-) -> Option<Vec3> {
-    if index.id == 0 || index.grade == 0 {
+) -> Option<ObjectMaterialGlow> {
+    if index.id == 0 || !(1..=9).contains(&index.grade) {
         return None;
     }
-    let colour = Vec3::from(lookup(u8::try_from(index.grade).ok()?)?);
-    (colour.is_finite() && colour.max_element() > 0.0).then(|| colour.clamp(Vec3::ZERO, Vec3::ONE))
+    let grade = index.grade as u8;
+    let colour = Vec3::from(lookup(grade)?);
+    if !colour.is_finite() || colour.max_element() <= 0.0 {
+        return None;
+    }
+    Some(ObjectMaterialGlow::Refinement(
+        colour.clamp(Vec3::ZERO, Vec3::ONE) * refinement_mask_weight(grade),
+        grade,
+    ))
 }
 
 fn get_model_part_index(
@@ -1967,22 +1973,27 @@ mod mobility_assets_tests {
             9 => Some((1.0, 1.0, 140.0 / 255.0)),
             _ => None,
         };
-        assert_eq!(
-            refinement_colour(part(17, 1), lookup),
-            Some(Vec3::new(30.0, 50.0, 30.0) / 255.0)
-        );
-        assert_eq!(
-            refinement_colour(part(17, 9), lookup),
-            Some(Vec3::new(255.0, 255.0, 140.0) / 255.0)
-        );
+        for grade in [1, 9] {
+            let Some(ObjectMaterialGlow::Refinement(colour, level)) =
+                refinement_glow(part(17, grade), lookup)
+            else {
+                panic!("expected a refinement mask for grade {grade}");
+            };
+            assert_eq!(usize::from(level), grade);
+            assert_eq!(
+                colour,
+                Vec3::from(lookup(level).unwrap()) * refinement_mask_weight(level)
+            );
+        }
         for index in [
             part(17, 0),
             part(0, 9),
             part(17, 2),
+            part(17, 3),
             part(17, 10),
             part(17, 257),
         ] {
-            assert!(refinement_colour(index, lookup).is_none());
+            assert!(refinement_glow(index, lookup).is_none());
         }
     }
 

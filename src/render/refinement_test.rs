@@ -20,13 +20,17 @@ use bevy::{
     },
 };
 
+#[path = "refinement_models_test.rs"]
+mod models;
+
 const SIZE: Extent3d = Extent3d {
     width: 256,
     height: 256,
     depth_or_array_layers: 1,
 };
 
-fn center_pixel(app: &App, image: &Handle<Image>) -> [u8; 3] {
+// Single-pixel probes and full RGBA8 frames with GPU-aligned row strides.
+fn read_pixels(app: &App, image: &Handle<Image>, origin: Origin3d, size: Extent3d) -> Vec<u8> {
     let render = &app.sub_app(RenderApp).world;
     let device = render.resource::<RenderDevice>();
     let queue = render.resource::<RenderQueue>();
@@ -37,25 +41,24 @@ fn center_pixel(app: &App, image: &Handle<Image>) -> [u8; 3] {
         .texture;
     let buffer = device.create_buffer(&BufferDescriptor {
         label: None,
-        size: 4,
+        size: u64::from(size.width) * u64::from(size.height) * 4,
         usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
     let mut encoder = device.create_command_encoder(&CommandEncoderDescriptor::default());
     encoder.copy_texture_to_buffer(
         ImageCopyTexture {
-            origin: Origin3d {
-                x: SIZE.width / 2,
-                y: SIZE.height / 2,
-                z: 0,
-            },
+            origin,
             ..source.as_image_copy()
         },
         ImageCopyBuffer {
             buffer: &buffer,
-            layout: ImageDataLayout::default(),
+            layout: ImageDataLayout {
+                bytes_per_row: (size.height > 1).then_some(size.width * 4),
+                ..default()
+            },
         },
-        Extent3d::default(),
+        size,
     );
     queue.submit([encoder.finish()]);
     let slice = buffer.slice(..);
@@ -65,10 +68,25 @@ fn center_pixel(app: &App, image: &Handle<Image>) -> [u8; 3] {
         queue.submit([]);
         if let Ok(result) = rx.recv_timeout(std::time::Duration::from_millis(5)) {
             result.unwrap();
-            return slice.get_mapped_range()[..3].try_into().unwrap();
+            return slice.get_mapped_range().to_vec();
         }
     }
     panic!("GPU readback timed out");
+}
+
+fn pixel_at_offset(app: &App, image: &Handle<Image>, x: u32) -> [u8; 3] {
+    let origin = Origin3d {
+        x: SIZE.width / 2 + x,
+        y: SIZE.height / 2,
+        z: 0,
+    };
+    read_pixels(app, image, origin, Extent3d::default())[..3]
+        .try_into()
+        .unwrap()
+}
+
+fn center_pixel(app: &App, image: &Handle<Image>) -> [u8; 3] {
+    pixel_at_offset(app, image, 0)
 }
 
 // Wait for asynchronously compiled model and post-processing pipelines.
@@ -91,9 +109,7 @@ fn expect_pixel(app: &mut App, image: &Handle<Image>, expected: [u8; 3]) {
     }
 }
 
-#[test]
-#[ignore = "requires a GPU"]
-fn refinement_gpu() {
+fn refinement_app() -> App {
     let mut app = App::new();
     app.insert_resource(Msaa::Off)
         .insert_resource(ClearColor(Color::BLACK))
@@ -130,7 +146,13 @@ fn refinement_gpu() {
     }
     app.finish();
     app.cleanup();
+    app
+}
 
+#[test]
+#[ignore = "requires a GPU"]
+fn refinement_gpu() {
+    let mut app = refinement_app();
     let mut target = Image::new_fill(
         SIZE,
         TextureDimension::D2,
@@ -176,9 +198,9 @@ fn refinement_gpu() {
         ))
         .id();
 
-    // At the +9 peak, 100 + 100 * (1, 0.5, 0) * 8 * 15 / 255 * 1.30 * 1.98
+    // At the +9 peak, 100 + 100 * (1, 0.5, 0) * 8 * 15 / 255 * 1.30 * 2.01
     // stays below saturation on every channel.
-    let lit = [221, 161, 100];
+    let lit = [223, 161, 100];
     let plain = [100; 3];
     expect_pixel(&mut app, &image, lit);
     app.world.entity_mut(part).remove::<RefinedPart>();
@@ -186,12 +208,50 @@ fn refinement_gpu() {
     app.world.entity_mut(part).insert(RefinedPart);
     expect_pixel(&mut app, &image, lit);
 
-    // Place the right edge at the viewport midpoint. The first pixel outside
-    // receives 6.1823 of the 16 samples after filtering at 1.39 spread. Its
-    // 8-bit blurred mask [47, 23, 0] gets the full 1.94 exterior gain.
+    // The first exterior pixel saturates in red and green at gain 5.62.
+    // Probe the next pixels too: the second blends the core [8, 4, 0] with
+    // the aura, while the third only receives [23.25, 11.75, 0] from the aura.
     app.world.get_mut::<Transform>(part).unwrap().translation.x = -0.5;
-    expect_pixel(&mut app, &image, [91, 45, 0]);
+    expect_pixel(&mut app, &image, [255, 255, 0]);
+    for (x, expected) in [(1, [255, 131, 0]), (2, [131, 66, 0])] {
+        let actual = pixel_at_offset(&app, &image, x);
+        assert!(
+            actual
+                .iter()
+                .zip(expected)
+                .all(|(&a, b)| a.abs_diff(b) <= 1),
+            "offset {x}: expected {expected:?}, read {actual:?}"
+        );
+    }
     app.world.get_mut::<Transform>(part).unwrap().translation.x = 0.0;
+    expect_pixel(&mut app, &image, lit);
+
+    // A stationary graded item must move light over the surface even if
+    // the camera, mesh and skeleton do not move. The ZSC texture above is static.
+    app.world
+        .resource_mut::<Assets<ObjectMaterial>>()
+        .get_mut(&mat)
+        .unwrap()
+        .glow = Some(ObjectMaterialGlow::Refinement(Vec3::new(1.0, 0.5, 0.0), 9));
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_millis(100),
+    ));
+    let mut samples = Vec::new();
+    for _ in 0..20 {
+        app.update();
+        let [red, _, blue] = center_pixel(&app, &image);
+        assert_eq!(blue, 100, "motion must preserve the grade colour");
+        samples.push(red);
+    }
+    assert!(
+        samples.iter().max().unwrap() - samples.iter().min().unwrap() > 40,
+        "stationary refinement failed to animate: {samples:?}"
+    );
+    app.world
+        .resource_mut::<Assets<ObjectMaterial>>()
+        .get_mut(&mat)
+        .unwrap()
+        .glow = Some(ObjectMaterialGlow::Texture(Vec3::new(1.0, 0.5, 0.0)));
     expect_pixel(&mut app, &image, lit);
 
     // A non-refined piece in front must occlude the refinement mask.

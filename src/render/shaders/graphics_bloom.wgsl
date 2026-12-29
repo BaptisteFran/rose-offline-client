@@ -16,9 +16,10 @@ var<push_constant> bloom: BloomPreset;
 
 // Shared tuning with RoseBrowser's refinement preview. Gain is the total
 // multiplier outside the silhouette, on top of the grade-scaled intensity.
-const REFINE_INTENSITY: f32 = 1.98;
-const REFINE_GAIN: f32 = 1.94;
-const REFINE_SPREAD: f32 = 1.39;
+const REFINE_INTENSITY: f32 = 2.01;
+const REFINE_GAIN: f32 = 5.62;
+const REFINE_SPREAD: f32 = 1.0;
+const REFINE_AURA_STRENGTH: f32 = 1.0;
 
 // As in zz_renderer_d3d::fill_glow_vb and blur_glow, offsets use texels of
 // the small destination map. Linear sampling folds downsampling into the blur.
@@ -52,7 +53,9 @@ fn refine_blur(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
 fn refine_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let halo = textureSampleLevel(source, linear_sampler, in.uv, 0.0).rgb;
     let coverage = textureSampleLevel(mask_or_mip1, linear_sampler, in.uv, 0.0).a;
-    return vec4<f32>(halo * (1.0 + (REFINE_GAIN - 1.0) * (1.0 - coverage)), 1.0);
+    // The third slot holds the 128² soft aura in the refinement pass.
+    let soft = textureSampleLevel(mip2, linear_sampler, in.uv, 0.0).rgb * (REFINE_AURA_STRENGTH * REFINE_GAIN);
+    return vec4<f32>(halo + (halo * (REFINE_GAIN - 1.0) + soft) * (1.0 - coverage), 1.0);
 }
 
 @fragment

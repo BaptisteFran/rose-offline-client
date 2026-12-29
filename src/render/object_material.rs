@@ -249,6 +249,7 @@ pub struct ObjectMaterialUniformData {
     pub lightmap_uv_scale: f32,
     pub opacity: f32,
     pub refine_colour: Vec3,
+    pub refine_grade: f32,
 }
 
 impl From<&ObjectMaterial> for ObjectMaterialUniformData {
@@ -282,6 +283,13 @@ impl From<&ObjectMaterial> for ObjectMaterialUniformData {
             }
         }
 
+        let (refine_colour, refine_grade) = match material.glow {
+            Some(ObjectMaterialGlow::Refinement(colour, grade)) if grade != 0 => {
+                (colour, f32::from(grade.min(9)))
+            }
+            Some(ObjectMaterialGlow::Texture(colour)) => (colour, 0.0),
+            _ => (Vec3::ZERO, 0.0),
+        };
         ObjectMaterialUniformData {
             flags: flags.bits(),
             alpha_cutoff,
@@ -289,10 +297,8 @@ impl From<&ObjectMaterial> for ObjectMaterialUniformData {
             lightmap_uv_offset: material.lightmap_uv_offset,
             lightmap_uv_scale: material.lightmap_uv_scale,
             opacity: material.opacity,
-            refine_colour: match material.glow {
-                Some(ObjectMaterialGlow::Texture(colour)) => colour,
-                _ => Vec3::ZERO,
-            },
+            refine_colour,
+            refine_grade,
         }
     }
 }
@@ -318,6 +324,8 @@ pub enum ObjectMaterialGlow {
     Simple(Vec3),
     Light(Vec3),
     Texture(Vec3),
+    // Grade-weighted texture mask and the equipment's visible refinement level.
+    Refinement(Vec3, u8),
     TextureLight(Vec3),
     Alpha(Vec3),
 }
@@ -512,6 +520,9 @@ impl Material for ObjectMaterial {
 
         if let Some(fragment) = descriptor.fragment.as_mut() {
             if key.bind_group_data.refine_mask {
+                let mask = ShaderDefVal::Bool("REFINE_MASK".into(), true);
+                descriptor.vertex.shader_defs.push(mask.clone());
+                fragment.shader_defs.push(mask);
                 descriptor
                     .depth_stencil
                     .as_mut()
@@ -586,6 +597,33 @@ impl From<&ObjectMaterial> for ObjectMaterialKey {
             two_sided: material.two_sided,
             z_test_enabled: material.z_test_enabled,
             z_write_enabled: material.z_write_enabled && material.opacity >= 1.0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_graded_equipment_animates_the_texture_mask() {
+        let uniform = |glow| {
+            ObjectMaterialUniformData::from(&ObjectMaterial {
+                glow: Some(glow),
+                ..Default::default()
+            })
+        };
+        let colour = Vec3::new(0.7, 0.4, 0.1);
+        let texture = uniform(ObjectMaterialGlow::Texture(colour));
+        assert_eq!(texture.refine_colour, colour);
+        assert_eq!(texture.refine_grade, 0.0);
+        let plain = uniform(ObjectMaterialGlow::Refinement(colour, 0));
+        assert_eq!(plain.refine_colour, Vec3::ZERO);
+        assert_eq!(plain.refine_grade, 0.0);
+        for grade in 1..=10 {
+            let mask = uniform(ObjectMaterialGlow::Refinement(colour, grade));
+            assert_eq!(mask.refine_colour, colour);
+            assert_eq!(mask.refine_grade, f32::from(grade.min(9)));
         }
     }
 }

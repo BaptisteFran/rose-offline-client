@@ -525,7 +525,7 @@ impl FromWorld for GraphicsPipeline {
                 "graphics color and depth",
                 &[color, TextureSampleType::Depth],
             ),
-            refinement: layout("refinement glow and mask", &[color, color]),
+            refinement: layout("refinement glow, mask and aura", &[color; 3]),
             bloom_mips: layout("graphics bloom mips", &[color; BLOOM_MIPS]),
             sampler: device.create_sampler(&SamplerDescriptor {
                 label: Some("graphics linear sampler"),
@@ -643,7 +643,11 @@ struct QueuedRefinement {
     phase: RenderPhase<Opaque3d>,
     mask: TextureView,
     blurred: TextureView,
+    aura_scratch: TextureView,
+    aura: TextureView,
     blur: CachedRenderPipelineId,
+    horizontal: CachedRenderPipelineId,
+    vertical: CachedRenderPipelineId,
     composite: CachedRenderPipelineId,
 }
 
@@ -724,6 +728,7 @@ fn queue_world_effects(
             let phase = refinements.queue(&cache, extracted, visible);
             if !phase.items.is_empty() {
                 let raw_rgb = TextureFormat::Rgba8Unorm;
+                let aura_size = UVec2::splat(REFINE_MAP_SIZE / 2);
                 effects.refinement = Some(QueuedRefinement {
                     phase,
                     mask: make_texture(extracted.viewport.zw(), raw_rgb, "refinement mask"),
@@ -732,7 +737,11 @@ fn queue_world_effects(
                         raw_rgb,
                         "refinement glow",
                     ),
+                    aura_scratch: make_texture(aura_size, raw_rgb, "refinement aura scratch"),
+                    aura: make_texture(aura_size, raw_rgb, "refinement aura"),
                     blur: specialize(Pass::BlurRefinement, raw_rgb, None),
+                    horizontal: specialize(Pass::BlurHorizontal, raw_rgb, None),
+                    vertical: specialize(Pass::BlurVertical, raw_rgb, None),
                     composite: specialize(Pass::CompositeRefinement, format, Some(ADDITIVE_BLOOM)),
                 });
             }
@@ -885,8 +894,10 @@ impl ViewNode for WorldEffectsNode {
             }
         }
         if let Some(refinement) = &effects.refinement {
-            if let (Some(blur), Some(composite)) = (
+            if let (Some(blur), Some(horizontal), Some(vertical), Some(composite)) = (
                 cache.get_render_pipeline(refinement.blur),
+                cache.get_render_pipeline(refinement.horizontal),
+                cache.get_render_pipeline(refinement.vertical),
                 cache.get_render_pipeline(refinement.composite),
             ) {
                 {
@@ -913,13 +924,30 @@ impl ViewNode for WorldEffectsNode {
                 );
                 graphics.draw(
                     context,
+                    horizontal,
+                    Pass::BlurHorizontal,
+                    overwrite(&refinement.aura_scratch),
+                    &[&refinement.blurred],
+                    // This pass also downsamples. Space taps in source texels.
+                    &[0.0, 0.72, 0.0],
+                );
+                graphics.draw(
+                    context,
+                    vertical,
+                    Pass::BlurVertical,
+                    overwrite(&refinement.aura),
+                    &[&refinement.aura_scratch],
+                    &[0.0, 1.10, 0.0],
+                );
+                graphics.draw(
+                    context,
                     composite,
                     Pass::CompositeRefinement,
                     target.get_unsampled_color_attachment(Operations {
                         load: LoadOp::Load,
                         store: true,
                     }),
-                    &[&refinement.blurred, &refinement.mask],
+                    &[&refinement.blurred, &refinement.mask, &refinement.aura],
                     &[],
                 );
             }
