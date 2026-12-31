@@ -238,9 +238,10 @@ impl UiStateChatbox {
     }
 
     fn visible_game_lines(&self) -> impl Iterator<Item = &Line> {
-        self.game
-            .iter()
-            .filter(|line| self.filter.is_none() || self.filter == Some(line.kind))
+        self.game.iter().filter(|line| match self.filter {
+            Some(kind) => line.kind == kind,
+            None => line.kind != Kind::Discord,
+        })
     }
 
     fn select_tab(
@@ -1010,11 +1011,33 @@ mod tests {
         chat.receive_social(&ServerMessage::DiscordLinkCode {
             code: "private payload".into(),
         });
+        assert!(chat
+            .visible_game_lines()
+            .all(|line| line.kind != Kind::Discord));
+        assert!(chat
+            .visible_game_lines()
+            .any(|line| line.text == "[World] Rose> World shout"));
+
         chat.filter = Some(Kind::Discord);
         let lines: Vec<_> = chat.visible_game_lines().collect();
         assert_eq!(lines.len(), 1);
         assert!(lines[0].text.starts_with("[Discord] DiscordUser> "));
         assert_eq!(lines[0].text.chars().count(), MAX_DISPLAY_CHARS + 3);
+
+        chat.receive_social(&ServerMessage::DiscordChat {
+            name: "@another_user".into(),
+            text: "New Discord message".into(),
+        });
+        assert_eq!(
+            chat.visible_game_lines().last().unwrap().text,
+            "[Discord] @another_user> New Discord message"
+        );
+        chat.filter = None;
+        assert_eq!(
+            chat.visible_game_lines().last().unwrap().text,
+            "[World] Rose> World shout"
+        );
+
         for (kind, expected) in [
             (Kind::Party, "Rose> Party only"),
             (Kind::Clan, "Rose> Clan only"),
